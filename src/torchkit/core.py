@@ -1,0 +1,347 @@
+"""Selected D2L PyTorch utilities. See README.md and LICENSE for attribution."""
+
+import collections
+import inspect
+import os
+import sys
+
+import numpy as np
+import torch
+from IPython import display
+from matplotlib import pyplot as plt
+from matplotlib import ticker
+from matplotlib.figure import Figure
+from matplotlib_inline import backend_inline
+from torch import nn
+
+d2l = sys.modules[__name__]
+
+
+class HyperParameters:
+    """The base class of hyperparameters.
+
+    Defined in :numref:`sec_utils`"""
+
+    def save_hyperparameters(self, ignore=None):
+        """Save function arguments into instance attributes.
+
+        Defined in :numref:`sec_utils`"""
+        ignore = [] if ignore is None else ignore
+        frame = inspect.currentframe().f_back
+        _, _, _, local_vars = inspect.getargvalues(frame)
+        self.hparams = {k:v for k, v in local_vars.items()
+                        if k not in set(ignore+['self']) and not k.startswith('_')}
+        for k, v in self.hparams.items():
+            setattr(self, k, v)
+
+
+def add_to_class(Class):
+    """Register functions as methods in created class.
+
+    Defined in :numref:`sec_oo-design`"""
+    def wrapper(obj):
+        setattr(Class, obj.__name__, obj)
+        return obj
+    return wrapper
+
+
+class Module(nn.Module, d2l.HyperParameters):
+    """The base class of models.
+
+    Defined in :numref:`sec_oo-design`"""
+    def loss(self, y_hat, y):
+        raise NotImplementedError
+
+    def forward(self, X):
+        assert hasattr(self, 'net'), 'Neural network is not defined'
+        return self.net(X)
+
+    def training_step(self, batch):
+        """The mean loss on one minibatch, or a dict of batch-mean metrics
+        with key 'loss'."""
+        return self.loss(self(*batch[:-1]), batch[-1])
+
+    def validation_step(self, batch):
+        """The mean loss on one minibatch of validation data, or a dict of
+        batch-mean metrics with key 'loss'."""
+        return self.loss(self(*batch[:-1]), batch[-1])
+
+    def configure_optimizers(self):
+        return torch.optim.SGD(self.parameters(), lr=self.lr)
+
+    def apply_init(self, inputs, init=None):
+        """Run a dry pass to fix lazy shapes, then apply `init`.
+
+        Defined in :numref:`sec_lazy_init`"""
+        with torch.no_grad():
+            self(*inputs)
+        if init is not None:
+            self.apply(init)
+
+
+def as_metrics(out):
+    """A step returns a loss or a dict of metrics; return a dict.
+
+    Defined in :numref:`sec_oo-design`"""
+    return out if isinstance(out, dict) else {'loss': out}
+
+
+class DataModule(d2l.HyperParameters):
+    """The base class of data.
+
+    Defined in :numref:`sec_oo-design`"""
+    def __init__(self, root='../data', num_workers=4):
+        self.save_hyperparameters()
+
+    def get_dataloader(self, train):
+        raise NotImplementedError
+
+    def train_dataloader(self):
+        return self.get_dataloader(train=True)
+
+    def val_dataloader(self):
+        return self.get_dataloader(train=False)
+
+    def get_tensorloader(self, tensors, train, indices=slice(0, None)):
+        tensors = tuple(a[indices] for a in tensors)
+        dataset = torch.utils.data.TensorDataset(*tensors)
+        return torch.utils.data.DataLoader(dataset, self.batch_size,
+                                           shuffle=train)
+
+
+class Trainer(d2l.HyperParameters):
+    """Fit a Module to a DataModule, keeping a per-epoch history.
+
+    Defined in :numref:`sec_oo-design`"""
+
+    def prepare_data(self, data):
+        self.train_dataloader = data.train_dataloader()
+        self.val_dataloader = data.val_dataloader()
+
+    def prepare_optimizer(self, model):
+        """`configure_optimizers` may also return a learning-rate scheduler.
+
+        Defined in :numref:`sec_oo-design`"""
+        # PyTorch steps a schedule with a separate object (sec_scheduler)
+        optim = model.configure_optimizers()
+        self.optim, self.scheduler = (optim if isinstance(optim, tuple)
+                                      else (optim, None))
+
+    def fit(self, model, data):
+        self.prepare_data(data)
+        self.prepare_model(model)
+        self.prepare_optimizer(model)
+        self.history = collections.defaultdict(list)
+        self.board.clear()
+        self.board.xlim = [0, self.max_epochs]
+        for self.epoch in range(self.max_epochs):
+            # The training mean averages over the epoch, so it sits mid-epoch
+            self.record('train', self.fit_epoch(), x=self.epoch + 0.5)
+            if self.val_dataloader is not None:
+                self.record('val', self.validate(), x=self.epoch + 1)
+            self.board.show(final=False)
+        self.board.show()
+
+    def record(self, split, metrics, x):
+        for name in sorted(metrics, key=lambda name: (name != 'loss', name)):
+            self.history[f'{split}_{name}'].append(metrics[name])
+            self.board.draw(x, metrics[name], f'{split}_{name}')
+
+    def fit_epoch(self):
+        self.model.train()
+        metrics = d2l.Averager()
+        for batch in map(self.prepare_batch, self.train_dataloader):
+            out = d2l.as_metrics(self.model.training_step(batch))
+            self.optim.zero_grad()
+            out['loss'].backward()
+            if self.gradient_clip_val > 0:  # To be discussed later
+                self.clip_gradients(self.gradient_clip_val, self.model)
+            with torch.no_grad():
+                self.optim.step()
+            if self.scheduler is not None:
+                self.scheduler.step()
+            metrics.add({k: v.detach() for k, v in out.items()}, len(batch[-1]))
+        return metrics.mean()
+
+    def validate(self):
+        self.model.eval()
+        metrics = d2l.Averager()
+        with torch.no_grad():
+            for batch in map(self.prepare_batch, self.val_dataloader):
+                metrics.add(d2l.as_metrics(self.model.validation_step(batch)),
+                            len(batch[-1]))
+        return metrics.mean()
+
+    def evaluate(self, model, data, train=False):
+        """Metrics of `model` on the validation data of `data` (on its training
+        data if `train`), averaged over examples.
+
+        Defined in :numref:`sec_softmax_scratch`"""
+        self.train_dataloader = None
+        self.val_dataloader = (data.train_dataloader() if train
+                               else data.val_dataloader())
+        self.prepare_model(model)
+        return self.validate()
+
+    def __init__(self, max_epochs, num_gpus=0, gradient_clip_val=0):
+        self.save_hyperparameters()
+        self.gpus = [d2l.gpu(i) for i in range(min(num_gpus, d2l.num_gpus()))]
+        self.board = d2l.ProgressBoard(xlabel='epoch', ylabel='loss')
+
+    def prepare_batch(self, batch):
+        if self.gpus:
+            batch = [d2l.to(a, self.gpus[0]) for a in batch]
+        return batch
+
+    def prepare_model(self, model):
+        self.model = model
+        if self.gpus:
+            model.to(self.gpus[0])
+            # Pick convolution algorithms by timing, unless determinism is wanted
+            torch.backends.cudnn.benchmark = not (
+                torch.are_deterministic_algorithms_enabled()
+                or torch.backends.cudnn.deterministic)
+        # Lazy parameters get their shapes from a dry pass on the device, then
+        # the model's weight_init, if it has one, before the optimizer exists
+        if any(isinstance(p, nn.parameter.UninitializedParameter)
+               for p in model.parameters()):
+            loader = (self.train_dataloader if self.train_dataloader is not None
+                      else self.val_dataloader)  # `evaluate` has no training data
+            batch = self.prepare_batch(next(iter(loader)))
+            model.apply_init(batch[:-1], getattr(model, 'weight_init', None))
+
+    def clip_gradients(self, grad_clip_val, model):
+        params = [p for p in model.parameters() if p.requires_grad]
+        norm = torch.sqrt(sum(torch.sum(p.grad ** 2) for p in params))
+        scale = torch.clamp(grad_clip_val / norm, max=1.0)  # no `if` on the host
+        for param in params:
+            param.grad.mul_(scale)
+
+
+class Averager:
+    """Example-weighted means of batch metrics, summed on the device.
+
+    Defined in :numref:`sec_oo-design`"""
+    def __init__(self):
+        self.sums, self.n = {}, 0
+
+    def add(self, metrics, n):
+        for name, value in metrics.items():
+            self.sums[name] = self.sums.get(name, 0) + value * n
+        self.n += n
+
+    def mean(self):
+        """One host synchronization per metric; the loss comes first."""
+        names = sorted(self.sums, key=lambda name: (name != 'loss', name))
+        return {name: float(self.sums[name]) / self.n for name in names}
+
+
+class ProgressBoard(d2l.HyperParameters):
+    """Curves that grow during training; `show` redraws them.
+
+    Defined in :numref:`sec_oo-design`"""
+    def __init__(self, xlabel=None, ylabel=None, xlim=None, ylim=None,
+                 xscale='linear', yscale='linear', figsize=(3.5, 2.5),
+                 display=True):
+        self.save_hyperparameters()
+        self.clear()
+
+    def clear(self):
+        """Forget all curves; the next `show` starts a new figure."""
+        self.data, self.handle = {}, None
+
+    def draw(self, x, y, label):
+        """Append the point (x, y) to the curve called `label`."""
+        xs, ys = self.data.setdefault(label, ([], []))
+        xs.append(x)
+        ys.append(y)
+
+    def show(self, final=True):
+        """Redraw all curves; the book build renders only the final call.
+
+        Defined in :numref:`sec_utils`"""
+        if not self.display or (
+                not final and os.environ.get('D2L_NB_CAPTURE') == '1'):
+            return
+        d2l.use_svg_display()
+        fig = Figure(figsize=self.figsize)
+        self._plot(fig.add_subplot())
+        if self.handle is None:
+            self.handle = display.display(fig, display_id=True)
+        else:
+            self.handle.update(fig)
+
+    def _plot(self, ax):
+        """Losses on the left axis, accuracies on a right one.
+
+        Defined in :numref:`sec_utils`"""
+        acc_ax = None
+        for i, (label, (xs, ys)) in enumerate(self.data.items()):
+            target = ax
+            if label.endswith('acc'):
+                acc_ax = acc_ax or ax.twinx()
+                target = acc_ax
+            # Mark validation points, and any curve that has a single point
+            marked = label.startswith('val') or len(xs) == 1
+            target.plot(xs, ys, ('-', '--', '-.', ':')[i % 4], color=f'C{i % 10}',
+                        marker='o' if marked else None, markersize=3,
+                        clip_on=not marked, label=label)
+        ax.set_xlabel(self.xlabel), ax.set_ylabel(self.ylabel)
+        ax.set_xscale(self.xscale), ax.set_yscale(self.yscale)
+        if self.xlim: ax.set_xlim(self.xlim)
+        if self.ylim: ax.set_ylim(self.ylim)
+        if self.yscale == 'log': d2l.set_log_ticks(ax.yaxis)
+        if acc_ax is not None: acc_ax.set_ylabel('accuracy')
+        lines = list(ax.get_lines()) + list(acc_ax.get_lines() if acc_ax else [])
+        labels = [line.get_label() for line in lines]
+        if acc_ax is not None:  # Above the axes: no curve of either axis is hidden
+            ax.legend(lines, labels, loc='lower center', ncol=len(lines),
+                      bbox_to_anchor=(0.5, 1), frameon=False)
+        elif lines:
+            ax.legend(lines, labels)
+        ax.grid()
+
+
+def gpu(i=0):
+    """Get a GPU device.
+
+    Defined in :numref:`sec_use_gpu`"""
+    return torch.device(f'cuda:{i}')
+
+
+def num_gpus():
+    """Get the number of available GPUs.
+
+    Defined in :numref:`sec_use_gpu`"""
+    return torch.cuda.device_count()
+
+
+def use_svg_display():
+    """Use the svg format to display a plot in Jupyter.
+
+    Defined in :numref:`sec_utils`"""
+    backend_inline.set_matplotlib_formats('svg')
+
+
+def set_log_ticks(axis):
+    """Label all major ticks of a log axis in one format.
+
+    Defined in :numref:`sec_utils`"""
+    lo, hi = axis.get_view_interval()
+    if 0 < lo and hi < 100 * lo:  # Under two decades: ticks at 1, 2, 5
+        axis.set_major_locator(ticker.LogLocator(subs=(1, 2, 5)))
+    ticks = axis.get_major_locator().tick_values(lo, hi)
+    plain = all(1e-4 <= t < 1e5 for t in ticks if lo <= t <= hi)
+
+    def label(v, _):
+        if plain:  # 0.001, 0.01, ..., 10000
+            return f'{v:g}'
+        m, k = f'{v:.3e}'.split('e')  # 2.500e-05 -> '2.500', '-05'
+        m, power = f'{float(m):g}', f'10^{{{int(k)}}}'  # '2.5', '10^{-5}'
+        return f'${power}$' if m == '1' else f'${m}\\times{power}$'
+
+    axis.set_major_formatter(ticker.FuncFormatter(label))
+    axis.set_minor_formatter(ticker.NullFormatter())
+
+
+to = lambda x, *args, **kwargs: x.to(*args, **kwargs)
