@@ -4,61 +4,75 @@ Status: ready-for-agent
 
 ## Problem Statement
 
-I want to reuse the training utilities I rely on in D2L across my PyTorch projects. TorchKit currently contains documentation, so I have no installable package that lets me reuse D2L's model, data, and training workflow in a project such as `learn-ml`.
+I want to reuse the D2L training utilities I rely on in my PyTorch projects, including future projects within `learn-ml`. I need a small installable package that keeps the upstream API and behavior and gives me a specific D2L revision to consult when I encounter a limitation.
 
 ## Solution
 
-Ship an installable `torchkit` package with the selected D2L training core. A user defines a `Module` and a `DataModule`, then calls `Trainer.fit(model, data)` to train, optionally validate, and track progress. A dedicated synthetic regression test verifies the workflow on CPU, and an installation smoke test verifies that the built wheel exposes the API.
+Ship `torchkit` as a standalone PyTorch library. A user installs it, imports it as `tk`, defines a `Module` or `Classifier` and a `DataModule`, and calls `Trainer.fit` to train, validate, and record metrics. Users can follow training live, plot results separately, and save and restore checkpoints. Verify training on CPU and Apple MPS, with MPS placement handled by the caller.
 
 ## User Stories
 
-1. As a PyTorch developer, I want to install TorchKit as a dependency, so that I can reuse the same training utilities across projects.
-2. As a `learn-ml` maintainer, I want to pin a TorchKit Git revision or release tag, so that I can choose when to upgrade.
-3. As a developer working on both repos, I want to install a local TorchKit checkout in editable mode, so that edits are available in the consuming project.
-4. As a Python 3.12 user, I want to install and run TorchKit on my existing Python version, so that adding it fits my current projects.
-5. As a TorchKit contributor, I want a default Python version and a committed development lockfile, so that I can reproduce the test environment.
-6. As a TorchKit contributor, I want to build a standard wheel, so that I can verify the package that users will install.
-7. As a PyTorch developer, I want `Module` to be a PyTorch `nn.Module`, so that I can use PyTorch layers and parameters directly.
-8. As a model author, I want to save constructor hyperparameters with `save_hyperparameters()`, so that my model and training hooks can use their configuration.
-9. As a model author, I want overridable training and validation steps, so that I can define how batches are scored.
-10. As a model author, I want to return a batch loss or named batch metrics, so that I can report the quantities my model needs.
-11. As a model author, I want the model to configure its optimizer and optionally its scheduler, so that training uses the model's chosen optimization policy.
-12. As a model author using lazy PyTorch layers, I want the trainer to initialize them from a batch before configuring the optimizer, so that I can use the D2L setup workflow.
-13. As a data author, I want `DataModule` to supply standard PyTorch data loaders for training and validation, so that I can reuse PyTorch datasets and samplers.
-14. As a developer with in-memory tensors, I want the `DataModule` tensor-loader helper, so that I can construct batches with the same interface.
-15. As a PyTorch developer, I want one `Trainer.fit(model, data)` call, so that I can run my model and data through the familiar D2L workflow.
-16. As a PyTorch developer, I want validation to be optional, so that I can also fit a model with training data alone.
-17. As a PyTorch developer, I want epoch metrics weighted by batch size, so that a short final batch contributes in proportion to its example count.
-18. As a PyTorch developer, I want per-epoch metrics available in `trainer.history`, so that I can inspect training and validation after a run.
-19. As a notebook user, I want `ProgressBoard` to update as training proceeds, so that I can follow the learning curves live.
-20. As a script or test author, I want to disable live display, so that I can run the same training workflow headlessly.
-21. As a TorchKit contributor, I want a dedicated synthetic regression integration test, so that I can confirm loss decreases and history is populated on CPU without a dataset download.
-22. As a TorchKit contributor, I want attribution alongside adapted code, so that I can trace behavior back to the D2L source.
+1. As a PyTorch developer, I want an installable TorchKit package, so that I can share training utilities across projects.
+2. As a downstream developer, I want to pin a Git commit with `pip`, so that I can choose when my project upgrades TorchKit.
+3. As a downstream developer, I want to install a local TorchKit checkout in editable mode, so that I can develop both projects together.
+4. As a Python 3.13 user, I want to install TorchKit in my project environment, so that I can use the same Python version for development and training.
+5. As a TorchKit contributor, I want a committed dependency lockfile, so that I can reproduce the development environment used for verification.
+6. As a TorchKit user, I want the supported names available from `torchkit`, so that I can access them through a single import.
+7. As a model author, I want `HyperParameters` to save constructor arguments, so that later hooks can read the model configuration.
+8. As a D2L user, I want `add_to_class` available, so that I can register methods using the same decorator as upstream.
+9. As a regression model author, I want a PyTorch `Module` with overridable training hooks, so that I can define my own network and loss.
+10. As a classification model author, I want `Classifier` to report validation loss and accuracy, so that I can assess predictions on held-out examples.
+11. As a data author, I want `DataModule` to supply training and validation loaders, so that I can control which examples each split contains.
+12. As a data author with in-memory tensors, I want `DataModule.get_tensorloader` to accept indices, so that I can create separate loaders from aligned tensors.
+13. As a model author, I want a step to return a loss or named batch metrics, so that I can report quantities beyond the training loss.
+14. As a model author, I want the model to configure its optimizer and optional scheduler, so that I can control optimization through the upstream hooks.
+15. As a user of lazy PyTorch layers, I want the upstream dry pass before optimizer setup, so that fitting can initialize their parameters.
+16. As a PyTorch user, I want to train with optional validation, so that I can fit a model with training data alone when needed.
+17. As a PyTorch user, I want to evaluate a model on a chosen split, so that I can obtain its aggregate metrics outside the fitting loop.
+18. As a PyTorch user, I want epoch metrics weighted by example count, so that a short final batch contributes in proportion to its size.
+19. As a PyTorch user, I want `Trainer.history` to retain training and validation metrics, so that I can inspect results after fitting.
+20. As a notebook user, I want `ProgressBoard` to redraw while training proceeds, so that I can follow loss and accuracy as they change.
+21. As a script author, I want to disable board display, so that I can collect metrics in a headless run.
+22. As a notebook user, I want `plt` and the upstream plotting helpers, so that I can make standalone plots with familiar axes, figure, and SVG controls.
+23. As a CPU user, I want training to work with the default device settings, so that I can run TorchKit on a machine with no accelerator.
+24. As an Apple MPS user, I want to pass an MPS model and batches to the upstream `Trainer`, so that I can train on Apple hardware using caller-managed device placement.
+25. As a CUDA user, I want the existing D2L device behavior, so that selected training utilities keep their upstream CUDA semantics.
+26. As a PyTorch user, I want to save and load a checkpoint with model, optimizer, step, and RNG state, so that I can resume workflows supported by the upstream helpers.
+27. As a TorchKit user, I want known upstream limitations documented, so that I can choose an appropriate device or checkpoint workflow.
+28. As a contributor, I want the exact upstream revision, license, and copyright notices recorded, so that I can verify the extraction and its provenance.
 
 ## Implementation Decisions
 
-- Package TorchKit as `torchkit` with a source layout and the setuptools build backend. Use Python 3.12 as the minimum and default development interpreter, and use uv to manage the environment and commit the development lockfile.
-- Declare PyTorch and the dependencies needed for the live `ProgressBoard` as runtime dependencies. Declare pytest as a development dependency. Set any minimum PyTorch version based on the versions verified during implementation.
-- Expose `HyperParameters`, `Module`, `DataModule`, `Trainer`, and `ProgressBoard` from `torchkit`. Adapt the selected implementations so TorchKit runs independently of the `d2l` package. Preserve source attribution. [D2L PyTorch training core](https://github.com/smolix/d2l-neu/blob/main/d2l/torch.py#L21-L331)
-- Preserve D2L's division of responsibilities. `Module` supplies `training_step`, `validation_step`, and `configure_optimizers`. `DataModule` exposes `train_dataloader` and `val_dataloader`, and provides `get_tensorloader` for tensors. `Trainer.fit(model, data)` uses those hooks. The default batch convention places the target last.
-- Preserve the step output contract. A step returns a scalar loss tensor or a dictionary of batch-mean metrics containing `loss`. The trainer uses the training loss for backpropagation and records example-weighted epoch metrics under training and validation keys in `trainer.history`.
-- Retain the trainer behaviors within the selected D2L core, including optional validation, evaluation, lazy model initialization before optimizer setup, optional gradient clipping, and per-batch stepping of a configured scheduler. Preserve the CPU and CUDA workflow of the source Trainer.
-- Keep `ProgressBoard` integrated with `Trainer`. Live display is available during fitting, and disabling display preserves history collection for headless runs.
-- Document downstream installation from a pinned Git revision or release tag and from an editable local checkout.
+- Keep selected D2L class and function definitions and retained alias assignments verbatim. Preserve upstream naming, signatures, style, and behavior. Limit surrounding changes to removing out-of-scope code, adjusting imports and dependencies, and adding package metadata, documentation, and tests.
+- Keep the copied definitions in one implementation module named `core` with the original `d2l` self-reference to that module. The package initializer re-exports the supported API. The extracted package runs independently of the upstream `d2l` distribution.
+- Export `HyperParameters`, `add_to_class`, `Module`, `Classifier`, `DataModule`, `Trainer`, `ProgressBoard`, `plt`, `plot`, `use_svg_display`, `set_log_ticks`, `set_figsize`, `set_axes`, `save_checkpoint`, and `load_checkpoint`.
+- Retain `Averager`, `as_metrics`, `gpu`, `num_gpus`, and the tensor aliases `to`, `reshape`, `astype`, `argmax`, `float32`, `reduce_mean`, and `randn` as implementation dependencies for `Trainer` and `Classifier`.
+- Use a source-layout package with Python `>=3.13`. Use setuptools as the build backend and `uv` with a committed lockfile for development. Support downstream installation with `pip`, including a pinned Git revision and a local editable checkout.
+- Retain upstream NumPy and Matplotlib imports. Declare PyTorch, NumPy, Matplotlib, IPython, and `matplotlib-inline` as direct runtime dependencies. Resolve the latest compatible stable releases of PyTorch, NumPy, and Matplotlib for development and verification.
+- Preserve the upstream batch convention of placing targets last. A training or validation step returns a scalar loss tensor or a dictionary of batch-mean metrics containing `loss`. Preserve example-weighted metrics, optional validation, and the scheduler, lazy initialization, gradient clipping, and evaluation behavior of the copied `Trainer`.
+- Use the upstream CPU default. An MPS caller places the model and both training and validation batches on MPS and uses `Trainer` with `num_gpus=0`. Preserve upstream CUDA placement and cuDNN behavior.
+- Preserve the `ProgressBoard` display flag and D2L notebook capture behavior. Document how to disable the board display for headless runs.
+- Preserve checkpoint behavior, including CPU RNG state, optional CUDA RNG state, and the caller-supplied generator state. Document the scope of that behavior, including the upstream helpers' lack of automatic MPS RNG capture and device remapping.
+- Copy the upstream MIT-0 sample-code license verbatim as the package license, preserve copyright notices, and record the D2L revision and attribution in the README. Retain the README's self-service install instructions for downstream projects.
 
 ## Testing Decisions
 
-- Use the public `Trainer.fit(model, data)` workflow as the main integration test seam. Import TorchKit's public API, define a small `Module` and `DataModule`, use CPU and fixed-seed synthetic regression data, and disable live display. Put the check in `tests/test_training_integration.py`.
-- Assert observable behavior. The regression loss decreases across training, and `trainer.history` contains training and validation loss entries for the configured epochs. Avoid assertions on private helpers, plot rendering, or exact floating-point trajectories.
-- Run the test suite on Python 3.12. Build the wheel, install it in a clean environment outside the source checkout, and smoke-test imports of the five public components. This verifies the distribution through the same installation boundary a downstream project uses.
-- There is no existing TorchKit test suite. D2L's synthetic regression workflow is the reference for the integration test. [D2L synthetic regression data](https://github.com/smolix/d2l-neu/blob/main/d2l/torch.py#L174-L185)
+- Use the package entry point and `Trainer.fit` as the main integration seam. Run `pip install -e .` with Python 3.13 and check all top-level exports from outside the source checkout.
+- Fit fixed-seed synthetic regression and classification models against separate training and validation examples. Run both workflows on CPU and real Apple MPS hardware, with the MPS caller supplying device-placed models and batches. Assert decreasing training loss, finite public metrics, and per-epoch history for both splits, including validation accuracy for `Classifier`. Smoke-test CUDA when hardware is available.
+- Assert public outputs and visible figure behavior. Verify `ProgressBoard` display updates and standalone `plot` results with Matplotlib. Disable display through the upstream board flag for headless training tests.
+- Exercise checkpointing through the exported save and load functions on CPU. Confirm a round-trip restores model and optimizer state, returns the saved step, and restores RNG state.
+- Verify extraction provenance by comparing each copied definition and required alias assignment against the pinned source. Verify README attribution and confirm the distribution contains the verbatim sample-code license with upstream copyright notices.
+- Use the earlier MVP branch's synthetic regression, metric history, and notebook display tests as prior art for observable assertions. The pinned D2L source defines the expected API and semantics for these tests.
 
 ## Out of Scope
 
-- A drop-in replacement for the full `d2l` package, including its textbook models, dataset catalog, and chapter-specific utilities.
-- Support for ML frameworks other than PyTorch.
-- Publishing to a package index or creating a remote release tag as part of this spec. The downstream documentation can show how to use a tag once one exists.
+- `ArrayData`, `Benchmark`, `peak_memory`, and the standalone device utilities `cpu`, `try_gpu`, and `try_all_gpus`.
+- Concrete textbook models and datasets, dataset downloading and extraction, educational scratch implementations, and NLP and attention utilities.
+- Additional ML frameworks, automatic MPS device placement, and new training, visualization, or checkpoint features.
+- Upstream refactoring, optimizations, and bug fixes.
+- Changes or test runs in downstream repositories, including adoption in `learn-ml`, and publication to a package index.
 
 ## Further Notes
 
-- Treat the upstream PyTorch source as the behavioral reference for the selected training components. The dedicated test contains the synthetic regression workflow. [D2L PyTorch source](https://github.com/smolix/d2l-neu/blob/main/d2l/torch.py)
+- The source baseline is `smolix/d2l-neu` at `33a4ee1cf0441e10e7750ffbfda07981943ba5e0`. D2L applies its sample-code license to sample and reference code. [Pinned source](https://github.com/smolix/d2l-neu/blob/33a4ee1cf0441e10e7750ffbfda07981943ba5e0/d2l/torch.py) · [Upstream license declaration](https://github.com/smolix/d2l-neu/blob/33a4ee1cf0441e10e7750ffbfda07981943ba5e0/index.md#L533) · [MIT-0 sample-code license](https://github.com/smolix/d2l-neu/blob/33a4ee1cf0441e10e7750ffbfda07981943ba5e0/LICENSE-SAMPLECODE)
+- [MVP 1 decision log](map.md)

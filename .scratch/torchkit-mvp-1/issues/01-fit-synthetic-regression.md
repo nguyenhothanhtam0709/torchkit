@@ -1,14 +1,17 @@
-# 01: Fit synthetic regression with an installable TorchKit
+# 01: Install TorchKit and fit CPU regression
 
-**What to build:** A developer can install TorchKit on Python 3.12, define a PyTorch `Module` and a `DataModule`, and fit a synthetic regression model with `Trainer.fit(model, data)`.
+Type: implementation
+Blocked by: None (can start immediately)
 
-**Blocked by:** None (can start immediately)
+Status: ready-for-agent
 
-**Status:** ready-for-agent
+A developer can install TorchKit, define a `Module` and a `DataModule`, and call `Trainer.fit` on synthetic CPU data to collect training and held-out validation metrics.
 
-- [ ] TorchKit uses a setuptools source layout and builds with uv. Python 3.12 is the minimum and the development default, and the uv lockfile is committed.
-- [ ] Developers can import `HyperParameters`, `Module`, `DataModule`, and `Trainer` from `torchkit`. The adapted training core works independently of `d2l` and retains upstream attribution.
-- [ ] `save_hyperparameters()` captures configuration, `Module` supplies training and validation hooks and configures the optimizer, and `DataModule` supplies standard PyTorch data loaders, including via its tensor-loader helper.
-- [ ] A dedicated fixed-seed synthetic regression test on CPU uses the public API and verifies that loss decreases and that training and validation loss history contains one entry per epoch.
+- [ ] A Python 3.13 environment can install TorchKit with `pip install -e .`. Verify from outside the checkout that `HyperParameters`, `add_to_class`, `Module`, `DataModule`, and `Trainer` are importable from `torchkit` without installing D2L.
+- [ ] Setuptools builds the source-layout package with Python `>=3.13`. A committed uv lockfile resolves the latest compatible stable PyTorch, NumPy, and Matplotlib releases for development and verification. The declared runtime dependencies also include IPython and `matplotlib-inline`.
+- [ ] A fixed-seed CPU regression test uses the installed public API, a `Module`, and a `DataModule` with distinct training and validation indices. Verify finite metrics, decreasing training loss, and one history entry per epoch for each split with board display disabled.
+- [ ] `Trainer` uses the upstream `ProgressBoard` and its required helpers and preserves the upstream step contract, example weighting, evaluation, optional validation, scheduler, lazy initialization, gradient clipping, and device behavior.
+- [ ] The upstream `add_to_class` decorator is usable from the package API. The copied definitions, internal helpers, and aliases match the pinned D2L source verbatim and retain its module self-reference.
+- [ ] The distribution contains the verbatim MIT-0 sample-code license and upstream copyright notices. The README identifies the pinned D2L revision and retains pinned Git and editable install instructions for downstream users.
 
-Upstream reference [D2L training core](https://github.com/smolix/d2l-neu/blob/main/d2l/torch.py#L21-L299).
+[MVP 1 spec](../spec.md)
