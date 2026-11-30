@@ -2,7 +2,7 @@
 
 Scope and release checks approved.
 
-## Decisions
+## Decisions-so-far
 
 - Copy selected D2L definitions verbatim, including their names, signatures, and behavior. Remove unrelated upstream code and adjust imports and package dependencies as needed. Add packaging metadata, documentation, and tests outside the copied definitions. Document upstream bugs and limitations.
 - Set the minimum supported Python version to `>=3.13`. Use the latest stable releases of PyTorch, NumPy, and Matplotlib compatible with the supported environment when preparing MVP 1.
@@ -19,6 +19,7 @@ Scope and release checks approved.
 - Use D2L's `smolix/d2l-neu` revision `33a4ee1cf0441e10e7750ffbfda07981943ba5e0` as the source baseline. Upstream assigns sample and reference code to `LICENSE-SAMPLECODE` (MIT-0). Copy it verbatim as `LICENSE`, retain copyright notices, and link to the source revision in the README.
 - Preserve the upstream CPU default, CUDA and cuDNN behavior in `Trainer`, CUDA RNG handling in checkpoints, and `D2L_NB_CAPTURE` handling in `ProgressBoard`. Document these behaviors against the pinned source.
 - Require CPU and Apple MPS training verification. For MPS, callers place the model and both training and validation batches on `mps` and use the unchanged `Trainer` with `num_gpus=0`.
+- [01 Install TorchKit and fit CPU regression](issues/01-fit-synthetic-regression.md) — Shipped the Python 3.13 source-layout package and verified CPU regression through the editable installation.
 
 ## Release checks
 
