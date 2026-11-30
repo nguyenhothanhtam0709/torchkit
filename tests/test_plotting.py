@@ -47,16 +47,16 @@ def test_plot_draws_data_with_labels_and_log_scale():
 
 
 @pytest.mark.parametrize(
-    ("capture", "display", "published_epochs", "expected_updates"),
+    ("capture", "display", "expected_publications"),
     [
-        (False, True, [1, 2, 2], [False, True, True]),
-        (True, True, [2], [False]),
-        (False, False, [], []),
+        (False, True, [(1, False), (2, True), (2, True)]),
+        (True, True, [(2, False)]),
+        (False, False, []),
     ],
     ids=["live", "capture", "headless"],
 )
 def test_fit_publishes_progress_board_in_notebook(
-    monkeypatch, notebook_shell, capture, display, published_epochs, expected_updates
+    monkeypatch, notebook_shell, capture, display, expected_publications
 ):
     if capture:
         monkeypatch.setenv("D2L_NB_CAPTURE", "1")
@@ -90,11 +90,12 @@ def test_fit_publishes_progress_board_in_notebook(
     trainer.board.display = display
     trainer.fit(LinearRegression(), SyntheticRegression())
 
-    assert [update for _, update in publications] == expected_updates
     assert len({display_id for display_id, _ in publications}) == int(display)
     assert set(trainer.history) == {"train_loss", "val_loss"}
     assert all(len(losses) == 2 for losses in trainer.history.values())
-    assert frames == [
-        {label: losses[:epoch] for label, losses in trainer.history.items()}
-        for epoch in published_epochs
+    assert [
+        (frame, update) for frame, (_, update) in zip(frames, publications, strict=True)
+    ] == [
+        ({label: losses[:epoch] for label, losses in trainer.history.items()}, update)
+        for epoch, update in expected_publications
     ]

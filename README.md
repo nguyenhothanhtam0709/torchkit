@@ -65,9 +65,11 @@ step = checkpoint["step"]
 
 The helpers save and restore PyTorch's CPU RNG state. When CUDA is available,
 they save its RNG states and restore any CUDA RNG states in the checkpoint.
-To save and restore a separate
-`torch.Generator` state, pass `rng=generator` to both helpers. MPS RNG
-capture and device remapping are caller responsibilities.
+To save and restore a separate `torch.Generator` state, pass `rng=generator` to
+both helpers. Loading with `rng` raises `KeyError` if the checkpoint was saved
+without `rng`. By that point the helper has already loaded the model state and
+the optimizer state if an optimizer was supplied. MPS RNG capture and device
+remapping are caller responsibilities.
 
 ## Acknowledgements
 
