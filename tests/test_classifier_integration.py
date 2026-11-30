@@ -1,6 +1,5 @@
 import math
 
-import pytest
 import torch
 from torch import nn
 
@@ -28,18 +27,6 @@ class SyntheticClassification(tk.DataModule):
         return self.get_tensorloader(self.tensors, train, indices)
 
 
-@pytest.mark.parametrize(
-    "device",
-    [
-        "cpu",
-        pytest.param(
-            "mps",
-            marks=pytest.mark.skipif(
-                not torch.backends.mps.is_available(), reason="Apple MPS is unavailable"
-            ),
-        ),
-    ],
-)
 def test_fit_synthetic_classifier(device):
     epochs = 5
     torch.manual_seed(42)

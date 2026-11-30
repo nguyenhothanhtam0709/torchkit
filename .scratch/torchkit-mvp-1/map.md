@@ -1,5 +1,7 @@
 # TorchKit MVP 1 extraction
 
+## Notes
+
 Scope and release checks approved.
 
 ## Decisions-so-far
@@ -29,3 +31,7 @@ Scope and release checks approved.
 - Check `ProgressBoard` updates and standalone `plot` behavior with Matplotlib. Use `trainer.board.display = False` for headless training tests.
 - Round-trip a checkpoint on CPU and verify model, optimizer, step, and RNG state. Document that the upstream helpers save CPU and optional CUDA RNG state.
 - Compare every copied definition and required tensor alias against the pinned D2L source. Verify the README attribution, upstream copyright notices, and the verbatim `LICENSE-SAMPLECODE` in the distribution.
+
+## Fog
+
+CUDA hardware was unavailable for the smoke test in this environment.

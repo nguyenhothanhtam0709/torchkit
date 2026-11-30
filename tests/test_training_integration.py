@@ -1,6 +1,5 @@
 import math
 
-import pytest
 import torch
 from torch import nn
 from torch.nn.functional import mse_loss
@@ -34,18 +33,6 @@ class SyntheticRegression(tk.DataModule):
         return self.get_tensorloader(self.tensors, train, indices)
 
 
-@pytest.mark.parametrize(
-    "device",
-    [
-        "cpu",
-        pytest.param(
-            "mps",
-            marks=pytest.mark.skipif(
-                not torch.backends.mps.is_available(), reason="Apple MPS is unavailable"
-            ),
-        ),
-    ],
-)
 def test_fit_synthetic_regression(device):
     torch.manual_seed(42)
     model = LinearRegression().to(device)
