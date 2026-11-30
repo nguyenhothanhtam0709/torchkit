@@ -7,6 +7,9 @@ TorchKit provides reusable building blocks for training PyTorch models.
 **Module**:
 A model that defines how a training or validation batch is scored and how its parameters are optimized.
 
+**Classifier**:
+A **Module** for classification that reports loss and accuracy during validation.
+
 **DataModule**:
 The source of training and validation batches for a **Trainer**.
 
