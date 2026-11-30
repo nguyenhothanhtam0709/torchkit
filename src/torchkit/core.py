@@ -230,11 +230,13 @@ class Trainer(d2l.HyperParameters):
     def prepare_model(self, model):
         self.model = model
         if self.gpus:
-            model.to(self.gpus[0])
-            # Pick convolution algorithms by timing, unless determinism is wanted
-            torch.backends.cudnn.benchmark = not (
-                torch.are_deterministic_algorithms_enabled()
-                or torch.backends.cudnn.deterministic)
+            device = self.gpus[0]
+            model.to(device)
+            if device.type == 'cuda':
+                # Pick convolution algorithms by timing, unless determinism is wanted
+                torch.backends.cudnn.benchmark = not (
+                    torch.are_deterministic_algorithms_enabled()
+                    or torch.backends.cudnn.deterministic)
         # Lazy parameters get their shapes from a dry pass on the device, then
         # the model's weight_init, if it has one, before the optimizer exists
         if any(isinstance(p, nn.parameter.UninitializedParameter)
@@ -369,18 +371,33 @@ def load_checkpoint(path, model, optimizer=None, rng=None):
         torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
     return ckpt
 
+
+def is_gpu_available():
+    """Return whether CUDA or Apple MPS is available."""
+    return torch.cuda.is_available() or torch.mps.is_available()
+
+
 def gpu(i=0):
     """Get a GPU device.
 
     Defined in :numref:`sec_use_gpu`"""
-    return torch.device(f'cuda:{i}')
+    if torch.cuda.is_available():
+        return torch.device(f'cuda:{i}')
+    elif torch.mps.is_available():
+        return torch.device(f'mps:{i}')
+    else:
+        raise ValueError("No GPU device found.")
 
 
 def num_gpus():
     """Get the number of available GPUs.
 
     Defined in :numref:`sec_use_gpu`"""
-    return torch.cuda.device_count()
+    if torch.cuda.is_available():
+        return torch.cuda.device_count()
+    elif torch.mps.is_available():
+        return torch.mps.device_count()
+    return 0
 
 
 def use_svg_display():

@@ -1,5 +1,7 @@
 import math
+import warnings
 
+import pytest
 import torch
 from torch import nn
 from torch.nn.functional import mse_loss
@@ -47,3 +49,27 @@ def test_fit_synthetic_regression(device):
         assert len(losses) == 5
         assert all(math.isfinite(loss) for loss in losses)
         assert losses[-1] < losses[0]
+
+
+@pytest.mark.parametrize(
+    ("cuda_count", "mps_count", "requested", "expected"),
+    [
+        (2, 1, 2, ["cuda:0", "cuda:1"]),
+        (0, 1, 2, ["mps:0"]),
+        (0, 0, 2, []),
+        (0, 0, 0, []),
+    ],
+)
+def test_trainer_selects_available_gpus(monkeypatch, cuda_count, mps_count, requested, expected):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda_count > 0)
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: cuda_count)
+    monkeypatch.setattr(torch.mps, "is_available", lambda: mps_count > 0)
+    monkeypatch.setattr(torch.mps, "device_count", lambda: mps_count)
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        assert tk.is_gpu_available() is (cuda_count > 0 or mps_count > 0)
+        trainer = tk.Trainer(max_epochs=1, num_gpus=requested)
+
+    assert [str(device) for device in trainer.gpus] == expected
+    assert not recorded
