@@ -28,4 +28,8 @@ python -m pip install -e /path/to/torchkit
 
 ## Acknowledgements
 
-Inspired by [Dive into Deep Learning - Quarto rebuild](https://github.com/smolix/d2l-neu).
+TorchKit extracts selected PyTorch utilities from [Dive into Deep Learning -
+Quarto rebuild](https://github.com/smolix/d2l-neu), at revision
+[`33a4ee1cf0441e10e7750ffbfda07981943ba5e0`](https://github.com/smolix/d2l-neu/blob/33a4ee1cf0441e10e7750ffbfda07981943ba5e0/d2l/torch.py).
+The extracted code is covered by the upstream [MIT-0 sample-code license](LICENSE),
+which includes the upstream copyright notices.

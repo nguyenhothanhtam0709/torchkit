@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "torchkit"
+version = "0.1.0"
+description = "Reusable utilities for training PyTorch models"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT-0"
+license-files = ["LICENSE"]
+dependencies = ["torch>=2.6.0", "numpy", "matplotlib", "ipython", "matplotlib-inline"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
