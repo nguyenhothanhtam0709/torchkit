@@ -23,6 +23,9 @@ Scope and release checks approved.
 - Require CPU and Apple MPS training verification. For MPS, callers place the model and both training and validation batches on `mps` and use the unchanged `Trainer` with `num_gpus=0`.
 - [01 Install TorchKit and fit CPU regression](issues/01-fit-synthetic-regression.md) — Shipped the Python 3.13 source-layout package and verified CPU regression through the editable installation.
 - [02 Fit and validate a Classifier](issues/02-fit-and-validate-classifier.md) — Verified CPU classification with decreasing training loss and finite training loss, held-out loss, and held-out accuracy for all five epochs.
+- [03 Follow training live and plot results](issues/03-follow-training-live-and-plot.md) — Verified live SVG publication and updates, D2L capture mode, headless history, and standalone Matplotlib plotting through the public API.
+- [04 Save and restore a training checkpoint](issues/04-save-and-restore-checkpoint.md) — Verified CPU checkpoint restoration of model weights, optimizer state, saved step, and both CPU and caller-supplied generator sequences.
+- [05 Verify training on Apple MPS](issues/05-verify-training-on-apple-mps.md) — Verified both training workflows on CPU and Apple MPS on an Apple M4 Pro with Python 3.13.2 and PyTorch 2.15.0.
 
 ## Release checks
 

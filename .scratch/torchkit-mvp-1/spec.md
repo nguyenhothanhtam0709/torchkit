@@ -1,6 +1,6 @@
 # TorchKit MVP 1
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
