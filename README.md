@@ -51,6 +51,12 @@ batches to `cuda:0`. It enables cuDNN benchmarking unless PyTorch deterministic
 algorithms or cuDNN's deterministic mode is enabled. If CUDA is unavailable,
 the Trainer leaves device placement to the caller.
 
+If the DataModule has only a training loader, use
+`trainer.evaluate(model, data, train=True)` to evaluate it. The default call
+expects a validation loader. With gradient clipping enabled, every parameter
+with `requires_grad=True` must receive a gradient on each training step.
+A missing gradient raises `TypeError`.
+
 ## Save and restore a checkpoint
 
 After training, pass a string path, the model, the optimizer, and the step
@@ -68,8 +74,18 @@ they save its RNG states and restore any CUDA RNG states in the checkpoint.
 To save and restore a separate `torch.Generator` state, pass `rng=generator` to
 both helpers. Loading with `rng` raises `KeyError` if the checkpoint was saved
 without `rng`. By that point the helper has already loaded the model state and
-the optimizer state if an optimizer was supplied. MPS RNG capture and device
-remapping are caller responsibilities.
+the optimizer state if an optimizer was supplied. Capture MPS RNG state
+separately if you need to reproduce MPS random draws.
+
+To load a checkpoint containing CUDA tensors on a CPU-only machine, call
+`torch.load(path, map_location="cpu", weights_only=True)` directly and restore
+the model, optimizer, and any RNG state you need from the returned dictionary.
+`tk.load_checkpoint` uses the devices recorded in the checkpoint.
+
+If you pass a dataclass as `cfg`, use values supported by PyTorch's
+`weights_only=True` loader. For example, store a filesystem path as a string.
+A `pathlib.Path` can be saved but raises `UnpicklingError` when loaded with
+PyTorch's default allowlist.
 
 ## Acknowledgements
 
