@@ -37,6 +37,24 @@ For local development from a TorchKit checkout, install it in editable mode.
 python -m pip install -e /path/to/torchkit
 ```
 
+## Save and restore a checkpoint
+
+After training, pass a string path, the model, the optimizer, and the step
+to `tk.save_checkpoint`. Pass the model and optionally the optimizer to
+`tk.load_checkpoint`. Read the saved step from the returned dictionary.
+
+```python
+tk.save_checkpoint("training.pt", model, optimizer, step)
+checkpoint = tk.load_checkpoint("training.pt", model, optimizer)
+step = checkpoint["step"]
+```
+
+The helpers save and restore PyTorch's CPU RNG state. When CUDA is available,
+they save its RNG states and restore any CUDA RNG states in the checkpoint.
+To save and restore a separate
+`torch.Generator` state, pass `rng=generator` to both helpers. MPS RNG
+capture and device remapping are caller responsibilities.
+
 ## Acknowledgements
 
 TorchKit extracts selected PyTorch utilities from [Dive into Deep Learning -

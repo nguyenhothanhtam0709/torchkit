@@ -4,6 +4,7 @@ import collections
 import inspect
 import os
 import sys
+from dataclasses import asdict
 
 import numpy as np
 import torch
@@ -13,6 +14,7 @@ from matplotlib import ticker
 from matplotlib.figure import Figure
 from matplotlib_inline import backend_inline
 from torch import nn
+from torch.nn import functional as F
 
 d2l = sys.modules[__name__]
 
@@ -77,6 +79,38 @@ class Module(nn.Module, d2l.HyperParameters):
             self(*inputs)
         if init is not None:
             self.apply(init)
+
+
+class Classifier(d2l.Module):
+    """The base class of classification models.
+
+    Defined in :numref:`sec_softmax_scratch`"""
+    def validation_step(self, batch):
+        Y_hat = self(*batch[:-1])
+        return {'loss': self.loss(Y_hat, batch[-1]),
+                'acc': self.accuracy(Y_hat, batch[-1])}
+
+    def accuracy(self, Y_hat, Y, averaged=True):
+        """Compute the fraction of correct predictions.
+
+        Defined in :numref:`sec_softmax_scratch`"""
+        Y_hat = d2l.reshape(Y_hat, (-1, Y_hat.shape[-1]))
+        preds = d2l.astype(d2l.argmax(Y_hat, axis=1), Y.dtype)
+        compare = d2l.astype(preds == d2l.reshape(Y, (-1,)), d2l.float32)
+        return d2l.reduce_mean(compare) if averaged else compare
+
+    def loss(self, Y_hat, Y, averaged=True):
+        Y_hat = d2l.reshape(Y_hat, (-1, Y_hat.shape[-1]))
+        Y = d2l.reshape(Y, (-1,))
+        return F.cross_entropy(
+            Y_hat, Y, reduction='mean' if averaged else 'none')
+
+    def layer_summary(self, X_shape):
+        X = d2l.randn(*X_shape)
+        for layer in self.net:
+            X = layer(X)
+            name = getattr(layer, '__name__', type(layer).__name__)
+            print(f'{name:<22} {tuple(X.shape)}')
 
 
 def as_metrics(out):
@@ -302,6 +336,39 @@ class ProgressBoard(d2l.HyperParameters):
         ax.grid()
 
 
+def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
+    """Atomically write a resumable training checkpoint.
+
+    Defined in :numref:`sec_read_write`"""
+    ckpt = {'model': model.state_dict(),
+            'optimizer': optimizer.state_dict(),
+            'step': step,
+            'cpu_rng': torch.get_rng_state()}
+    if cfg is not None:
+        ckpt['cfg'] = asdict(cfg)
+    if rng is not None:                        # a torch.Generator
+        ckpt['rng'] = rng.get_state()
+    if torch.cuda.is_available():
+        ckpt['cuda_rng'] = torch.cuda.get_rng_state_all()
+    tmp = path + '.tmp'
+    torch.save(ckpt, tmp)
+    os.replace(tmp, path)
+
+def load_checkpoint(path, model, optimizer=None, rng=None):
+    """Restore the state written by save_checkpoint; return the raw dict.
+
+    Defined in :numref:`sec_read_write`"""
+    ckpt = torch.load(path, weights_only=True)
+    model.load_state_dict(ckpt['model'])
+    if optimizer is not None:
+        optimizer.load_state_dict(ckpt['optimizer'])
+    if rng is not None:
+        rng.set_state(ckpt['rng'])
+    torch.set_rng_state(ckpt['cpu_rng'])
+    if torch.cuda.is_available() and 'cuda_rng' in ckpt:
+        torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
+    return ckpt
+
 def gpu(i=0):
     """Get a GPU device.
 
@@ -405,4 +472,10 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
              legend_loc)
 
 
+randn = torch.randn
+float32 = torch.float32
+reshape = lambda x, *args, **kwargs: x.reshape(*args, **kwargs)
 to = lambda x, *args, **kwargs: x.to(*args, **kwargs)
+argmax = lambda x, *args, **kwargs: x.argmax(*args, **kwargs)
+astype = lambda x, *args, **kwargs: x.type(*args, **kwargs)
+reduce_mean = lambda x, *args, **kwargs: x.mean(*args, **kwargs)
