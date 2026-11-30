@@ -1,5 +1,6 @@
 import math
 
+import pytest
 import torch
 from torch import nn
 from torch.nn.functional import mse_loss
@@ -33,15 +34,27 @@ class SyntheticRegression(tk.DataModule):
         return self.get_tensorloader(self.tensors, train, indices)
 
 
-def test_fit_synthetic_regression_on_cpu():
+@pytest.mark.parametrize(
+    "device",
+    [
+        "cpu",
+        pytest.param(
+            "mps",
+            marks=pytest.mark.skipif(
+                not torch.backends.mps.is_available(), reason="Apple MPS is unavailable"
+            ),
+        ),
+    ],
+)
+def test_fit_synthetic_regression(device):
     torch.manual_seed(42)
-    model = LinearRegression()
-    trainer = tk.Trainer(max_epochs=5)
+    model = LinearRegression().to(device)
+    trainer = tk.Trainer(max_epochs=5, num_gpus=0)
     trainer.board.display = False
 
-    trainer.fit(model, SyntheticRegression())
+    trainer.fit(model, SyntheticRegression(device=device))
 
-    assert model.net.weight.device.type == "cpu"
+    assert model.net.weight.device.type == device
     for split in ("train", "val"):
         losses = trainer.history[f"{split}_loss"]
         assert len(losses) == 5

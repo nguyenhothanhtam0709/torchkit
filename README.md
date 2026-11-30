@@ -37,6 +37,20 @@ For local development from a TorchKit checkout, install it in editable mode.
 python -m pip install -e /path/to/torchkit
 ```
 
+## Train on CPU, Apple MPS, or CUDA
+
+Use `tk.Trainer(max_epochs=5)` with a CPU model and CPU batches. By default,
+`num_gpus=0` and the Trainer leaves the model and batches on their devices.
+
+For Apple MPS, move the model with `model.to("mps")` and have the DataModule
+supply training and validation batches with every tensor on MPS, including the
+targets. Create the Trainer with `num_gpus=0` and call `trainer.fit(model, data)`.
+
+With `num_gpus=1` or higher and CUDA available, the Trainer moves the model and
+batches to `cuda:0`. It enables cuDNN benchmarking unless PyTorch deterministic
+algorithms or cuDNN's deterministic mode is enabled. If CUDA is unavailable,
+the Trainer leaves device placement to the caller.
+
 ## Save and restore a checkpoint
 
 After training, pass a string path, the model, the optimizer, and the step
