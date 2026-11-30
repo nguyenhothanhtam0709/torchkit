@@ -20,6 +20,7 @@ Scope and release checks approved.
 - Preserve the upstream CPU default, CUDA and cuDNN behavior in `Trainer`, CUDA RNG handling in checkpoints, and `D2L_NB_CAPTURE` handling in `ProgressBoard`. Document these behaviors against the pinned source.
 - Require CPU and Apple MPS training verification. For MPS, callers place the model and both training and validation batches on `mps` and use the unchanged `Trainer` with `num_gpus=0`.
 - [01 Install TorchKit and fit CPU regression](issues/01-fit-synthetic-regression.md) — Shipped the Python 3.13 source-layout package and verified CPU regression through the editable installation.
+- [02 Fit and validate a Classifier](issues/02-fit-and-validate-classifier.md) — Verified CPU classification with decreasing training loss and finite training loss, held-out loss, and held-out accuracy for all five epochs.
 
 ## Release checks
 
