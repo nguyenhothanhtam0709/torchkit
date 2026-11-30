@@ -48,7 +48,7 @@ def add_to_class(Class):
     return wrapper
 
 
-class Module(nn.Module, d2l.HyperParameters):
+class Module(nn.Module, HyperParameters):
     """The base class of models.
 
     Defined in :numref:`sec_oo-design`"""
@@ -82,7 +82,7 @@ class Module(nn.Module, d2l.HyperParameters):
             self.apply(init)
 
 
-class Classifier(d2l.Module):
+class Classifier(Module):
     """The base class of classification models.
 
     Defined in :numref:`sec_softmax_scratch`"""
@@ -121,7 +121,7 @@ def as_metrics(out):
     return out if isinstance(out, dict) else {'loss': out}
 
 
-class DataModule(d2l.HyperParameters):
+class DataModule(HyperParameters):
     """The base class of data.
 
     Defined in :numref:`sec_oo-design`"""
@@ -144,7 +144,7 @@ class DataModule(d2l.HyperParameters):
                                            shuffle=train)
 
 
-class Trainer(d2l.HyperParameters):
+class Trainer(HyperParameters):
     """Fit a Module to a DataModule, keeping a per-epoch history.
 
     Defined in :numref:`sec_oo-design`"""
@@ -273,7 +273,7 @@ class Averager:
         return {name: float(self.sums[name]) / self.n for name in names}
 
 
-class ProgressBoard(d2l.HyperParameters):
+class ProgressBoard(HyperParameters):
     """Curves that grow during training; `show` redraws them.
 
     Defined in :numref:`sec_oo-design`"""
@@ -338,7 +338,7 @@ class ProgressBoard(d2l.HyperParameters):
             ax.legend(lines, labels)
         ax.grid()
 
-class ArrayData(d2l.DataModule):
+class ArrayData(DataModule):
     """Minibatches of the arrays X and y; training batches are shuffled.
 
     Defined in :numref:`sec_generalization_deep`"""
