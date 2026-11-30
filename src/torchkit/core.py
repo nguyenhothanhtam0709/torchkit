@@ -4,6 +4,7 @@ import collections
 import inspect
 import os
 import sys
+from dataclasses import asdict
 
 import numpy as np
 import torch
@@ -301,6 +302,39 @@ class ProgressBoard(d2l.HyperParameters):
             ax.legend(lines, labels)
         ax.grid()
 
+
+def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
+    """Atomically write a resumable training checkpoint.
+
+    Defined in :numref:`sec_read_write`"""
+    ckpt = {'model': model.state_dict(),
+            'optimizer': optimizer.state_dict(),
+            'step': step,
+            'cpu_rng': torch.get_rng_state()}
+    if cfg is not None:
+        ckpt['cfg'] = asdict(cfg)
+    if rng is not None:                        # a torch.Generator
+        ckpt['rng'] = rng.get_state()
+    if torch.cuda.is_available():
+        ckpt['cuda_rng'] = torch.cuda.get_rng_state_all()
+    tmp = path + '.tmp'
+    torch.save(ckpt, tmp)
+    os.replace(tmp, path)
+
+def load_checkpoint(path, model, optimizer=None, rng=None):
+    """Restore the state written by save_checkpoint; return the raw dict.
+
+    Defined in :numref:`sec_read_write`"""
+    ckpt = torch.load(path, weights_only=True)
+    model.load_state_dict(ckpt['model'])
+    if optimizer is not None:
+        optimizer.load_state_dict(ckpt['optimizer'])
+    if rng is not None:
+        rng.set_state(ckpt['rng'])
+    torch.set_rng_state(ckpt['cpu_rng'])
+    if torch.cuda.is_available() and 'cuda_rng' in ckpt:
+        torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
+    return ckpt
 
 def gpu(i=0):
     """Get a GPU device.
