@@ -54,6 +54,30 @@ expects a validation loader. With gradient clipping enabled, every parameter
 with `requires_grad=True` must receive a gradient on each training step.
 A missing gradient raises `TypeError`.
 
+## Load batches from arrays
+
+Pass features and targets to `tk.ArrayData`. Both loaders use the supplied
+arrays. The train loader shuffles and the validation loader keeps the original
+order. Define a `DataModule` with separate loaders for held-out validation.
+
+```python
+data = tk.ArrayData(X, y, batch_size=32)
+train_loader = data.train_dataloader()
+```
+
+## Benchmark a PyTorch operation
+
+Put the workload on CPU, CUDA, or MPS and pass its devices to `tk.Benchmark`.
+The class runs `warmup` calls, then times `repeats` calls. It waits for GPU
+work before and after timing. `result.time` reports average seconds per
+call, and printing the result shows milliseconds per call.
+
+```python
+x = torch.randn(1024, 1024, device="mps")
+result = tk.Benchmark(lambda: x @ x, devices=[x.device])
+print(result)
+```
+
 ## Save and restore a checkpoint
 
 After training, pass a string path, the model, the optimizer, and the step

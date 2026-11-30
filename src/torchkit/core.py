@@ -5,6 +5,7 @@ import inspect
 import os
 import sys
 from dataclasses import asdict
+from time import perf_counter
 
 import numpy as np
 import torch
@@ -337,6 +338,17 @@ class ProgressBoard(d2l.HyperParameters):
             ax.legend(lines, labels)
         ax.grid()
 
+class ArrayData(d2l.DataModule):
+    """Minibatches of the arrays X and y; training batches are shuffled.
+
+    Defined in :numref:`sec_generalization_deep`"""
+    def __init__(self, X, y, batch_size=64):
+        super().__init__()
+        self.save_hyperparameters()
+
+    def get_dataloader(self, train):
+        return self.get_tensorloader(
+            (torch.tensor(self.X), torch.tensor(self.y)), train)
 
 def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
     """Atomically write a resumable training checkpoint.
@@ -398,6 +410,44 @@ def num_gpus():
     elif torch.mps.is_available():
         return torch.mps.device_count()
     return 0
+
+
+class Benchmark:
+    """Warm up a callable and measure average seconds per call.
+
+    Adapted from D2L (sec_use_gpu) with MPS synchronization. Pass CPU, CUDA,
+    or MPS devices to match the workload. By default, wait for the current
+    CUDA device, or for MPS if CUDA is unavailable.
+    """
+
+    def __init__(self, f, warmup=3, repeats=10, desc='time', devices=None):
+        if warmup < 0 or repeats < 1:
+            raise ValueError('warmup must be nonnegative and repeats must be positive')
+        if devices is None:
+            devices = (gpu().type,) if is_gpu_available() else ()
+        devices = tuple(torch.device(device) for device in devices)
+        if any(device.type not in ('cpu', 'cuda', 'mps') for device in devices):
+            raise ValueError('Benchmark supports CPU, CUDA, and MPS devices')
+
+        def wait():
+            for device in devices:
+                if device.type == 'cuda':
+                    torch.cuda.synchronize(device)
+                elif device.type == 'mps':
+                    torch.mps.synchronize()
+
+        self.desc = desc
+        for _ in range(warmup):
+            f()
+        wait()
+        start = perf_counter()
+        for _ in range(repeats):
+            f()
+        wait()
+        self.time = (perf_counter() - start) / repeats
+
+    def __repr__(self):
+        return f'{self.desc}: {1000 * self.time:.2f} ms/call'
 
 
 def use_svg_display():

@@ -51,6 +51,22 @@ def test_fit_synthetic_regression(device):
         assert losses[-1] < losses[0]
 
 
+def test_fit_array_data():
+    X, y = SyntheticRegression().tensors
+    data = tk.ArrayData(X.numpy(), y.numpy(), batch_size=16)
+    trainer = tk.Trainer(max_epochs=1)
+    trainer.board.display = False
+
+    trainer.fit(LinearRegression(), data)
+
+    assert len(trainer.history["train_loss"]) == 1
+    assert len(trainer.history["val_loss"]) == 1
+    train_targets = torch.cat([targets for _, targets in data.train_dataloader()])
+    val_targets = torch.cat([targets for _, targets in data.val_dataloader()])
+    assert torch.equal(train_targets.flatten().sort().values, y.flatten().sort().values)
+    assert torch.equal(val_targets, y)
+
+
 @pytest.mark.parametrize(
     ("cuda_count", "mps_count", "requested", "expected"),
     [

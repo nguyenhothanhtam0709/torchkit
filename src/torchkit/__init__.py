@@ -1,6 +1,8 @@
 """Reusable utilities for training PyTorch models."""
 
 from .core import (
+    ArrayData,
+    Benchmark,
     Classifier,
     DataModule,
     HyperParameters,
@@ -25,8 +27,10 @@ __all__ = [
     "Module",
     "Classifier",
     "DataModule",
+    "ArrayData",
     "Trainer",
     "is_gpu_available",
+    "Benchmark",
     "ProgressBoard",
     "plt",
     "plot",
