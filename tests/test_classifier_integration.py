@@ -1,5 +1,6 @@
 import math
 
+import pytest
 import torch
 from torch import nn
 
@@ -27,12 +28,23 @@ class SyntheticClassification(tk.DataModule):
         return self.get_tensorloader(self.tensors, train, indices)
 
 
-def test_fit_synthetic_classifier_on_cpu():
-    device = "cpu"
+@pytest.mark.parametrize(
+    "device",
+    [
+        "cpu",
+        pytest.param(
+            "mps",
+            marks=pytest.mark.skipif(
+                not torch.backends.mps.is_available(), reason="Apple MPS is unavailable"
+            ),
+        ),
+    ],
+)
+def test_fit_synthetic_classifier(device):
     epochs = 5
     torch.manual_seed(42)
     model = LinearClassifier().to(device)
-    trainer = tk.Trainer(max_epochs=epochs)
+    trainer = tk.Trainer(max_epochs=epochs, num_gpus=0)
     trainer.board.display = False
 
     trainer.fit(model, SyntheticClassification(device=device))
