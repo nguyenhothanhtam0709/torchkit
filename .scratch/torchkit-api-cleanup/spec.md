@@ -1,6 +1,8 @@
 # TorchKit API cleanup
 
-Status: ready-for-agent
+Status: resolved
+
+See the [decision log](map.md#decisions-so-far) for the final test results and ticket resolutions.
 
 ## Problem Statement
 
