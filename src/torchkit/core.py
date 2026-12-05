@@ -381,7 +381,7 @@ class ArrayData(DataModule):
             (torch.tensor(self.X), torch.tensor(self.y)), train)
 
 def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
-    """Atomically write a resumable training checkpoint.
+    """Atomically save PyTorch training state and available CPU, CUDA, and MPS RNG states.
 
     Defined in :numref:`sec_read_write`"""
     ckpt = {'model': model.state_dict(),
@@ -394,12 +394,14 @@ def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
         ckpt['rng'] = rng.get_state()
     if torch.cuda.is_available():
         ckpt['cuda_rng'] = torch.cuda.get_rng_state_all()
+    if torch.mps.is_available():
+        ckpt['mps_rng'] = torch.mps.get_rng_state()
     tmp = path + '.tmp'
     torch.save(ckpt, tmp)
     os.replace(tmp, path)
 
 def load_checkpoint(path, model, optimizer=None, rng=None):
-    """Restore the state written by save_checkpoint; return the raw dict.
+    """Restore PyTorch training and RNG state from save_checkpoint and return the saved dict.
 
     Defined in :numref:`sec_read_write`"""
     ckpt = torch.load(path, weights_only=True)
@@ -411,6 +413,8 @@ def load_checkpoint(path, model, optimizer=None, rng=None):
     torch.set_rng_state(ckpt['cpu_rng'])
     if torch.cuda.is_available() and 'cuda_rng' in ckpt:
         torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
+    if torch.mps.is_available() and 'mps_rng' in ckpt:
+        torch.mps.set_rng_state(ckpt['mps_rng'])
     return ckpt
 
 
