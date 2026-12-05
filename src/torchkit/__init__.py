@@ -23,6 +23,7 @@ from .core import (
     set_log_ticks,
     show_images,
     synthetic_data,
+    try_gpu,
     use_svg_display,
 )
 
@@ -38,6 +39,7 @@ __all__ = [
     "Trainer",
     "is_gpu_available",
     "num_gpus",
+    "try_gpu",
     "Benchmark",
     "ProgressBoard",
     "plot_intervals",

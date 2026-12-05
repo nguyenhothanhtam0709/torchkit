@@ -99,18 +99,21 @@ checkpoint = tk.load_checkpoint("training.pt", model, optimizer)
 step = checkpoint["step"]
 ```
 
-The helpers save and restore PyTorch's CPU RNG state. When CUDA is available,
-they save its RNG states and restore any CUDA RNG states in the checkpoint.
+The helpers save and restore PyTorch's CPU RNG state. They also save CUDA and
+Apple MPS RNG states when the corresponding backends are available, and restore
+saved states for any available backends. Loading an older checkpoint without an
+MPS RNG state leaves the current MPS random stream unchanged.
 To save and restore a separate `torch.Generator` state, pass `rng=generator` to
 both helpers. Loading with `rng` raises `KeyError` if the checkpoint was saved
 without `rng`. By that point the helper has already loaded the model state and
-the optimizer state if an optimizer was supplied. Capture MPS RNG state
-separately if you need to reproduce MPS random draws.
+the optimizer state if an optimizer was supplied.
 
-To load a checkpoint containing CUDA tensors on a CPU-only machine, call
-`torch.load(path, map_location="cpu", weights_only=True)` directly and restore
-the model, optimizer, and any RNG state you need from the returned dictionary.
-`tk.load_checkpoint` uses the devices recorded in the checkpoint.
+`tk.load_checkpoint` uses the devices recorded in the checkpoint. To load a
+checkpoint onto a different device, call
+`torch.load(path, map_location="cpu", weights_only=True)` directly. Apply the
+saved model and optimizer states to a model and optimizer already initialized
+on the destination device, and restore any RNG state you need from the
+returned dictionary.
 
 If you pass a dataclass as `cfg`, use values supported by PyTorch's
 `weights_only=True` loader. For example, store a filesystem path as a string.

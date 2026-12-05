@@ -118,9 +118,12 @@ class Classifier(Module):
         return F.cross_entropy(
             Y_hat, Y, reduction='mean' if averaged else 'none')
 
-    def layer_summary(self, X_shape):
-        """Print layer output shapes for a random PyTorch input."""
-        X = torch.randn(*X_shape)
+    def layer_summary(self, X_shape, *, device=None):
+        """Print layer output shapes for a random PyTorch input.
+
+        The input uses `device`, or the default PyTorch device when omitted.
+        """
+        X = torch.randn(*X_shape, device=device)
         for layer in self.net:
             X = layer(X)
             name = getattr(layer, '__name__', type(layer).__name__)
@@ -381,7 +384,7 @@ class ArrayData(DataModule):
             (torch.tensor(self.X), torch.tensor(self.y)), train)
 
 def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
-    """Atomically write a resumable training checkpoint.
+    """Atomically save PyTorch training state and available CPU, CUDA, and MPS RNG states.
 
     Defined in :numref:`sec_read_write`"""
     ckpt = {'model': model.state_dict(),
@@ -394,12 +397,14 @@ def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
         ckpt['rng'] = rng.get_state()
     if torch.cuda.is_available():
         ckpt['cuda_rng'] = torch.cuda.get_rng_state_all()
+    if torch.mps.is_available():
+        ckpt['mps_rng'] = torch.mps.get_rng_state()
     tmp = path + '.tmp'
     torch.save(ckpt, tmp)
     os.replace(tmp, path)
 
 def load_checkpoint(path, model, optimizer=None, rng=None):
-    """Restore the state written by save_checkpoint; return the raw dict.
+    """Restore PyTorch training and RNG state from save_checkpoint and return the saved dict.
 
     Defined in :numref:`sec_read_write`"""
     ckpt = torch.load(path, weights_only=True)
@@ -411,6 +416,8 @@ def load_checkpoint(path, model, optimizer=None, rng=None):
     torch.set_rng_state(ckpt['cpu_rng'])
     if torch.cuda.is_available() and 'cuda_rng' in ckpt:
         torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
+    if torch.mps.is_available() and 'mps_rng' in ckpt:
+        torch.mps.set_rng_state(ckpt['mps_rng'])
     return ckpt
 
 
@@ -442,6 +449,18 @@ def num_gpus():
     elif torch.mps.is_available():
         return torch.mps.device_count()
     return 0
+
+
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def try_gpu(i=0):
+    """Return a PyTorch device for the nonnegative integer index i.
+
+    Prefer CUDA over Apple MPS. Return CPU if the preferred backend has no
+    device at index i or neither backend is available.
+    """
+    if num_gpus() >= i + 1:
+        return gpu(i)
+    return torch.device('cpu')
 
 
 class Benchmark:
