@@ -1,3 +1,5 @@
+from xml.etree import ElementTree
+
 import matplotlib
 import pytest
 from IPython.core.formatters import DisplayFormatter
@@ -66,25 +68,21 @@ def test_plot_uses_current_matplotlib_axes():
 
 
 def test_progress_board_show_formats_major_log_ticks(monkeypatch, notebook_shell):
-    labels = []
-    original_format = notebook_shell.display_formatter.format
+    publications = []
 
-    def format_display(obj, *args, **kwargs):
-        result = original_format(obj, *args, **kwargs)
-        if isinstance(obj, Figure):
-            assert "<svg" in result[0]["image/svg+xml"]
-            (axes,) = obj.axes
-            labels.extend(label.get_text() for label in axes.get_yticklabels())
-        return result
+    def publish(*, data, **kwargs):
+        publications.append(data["image/svg+xml"])
 
-    monkeypatch.setattr(notebook_shell.display_formatter, "format", format_display)
-    monkeypatch.setattr(notebook_shell.display_pub, "publish", lambda **kwargs: None)
+    monkeypatch.setattr(notebook_shell.display_pub, "publish", publish)
 
-    board = ProgressBoard(yscale="log", ylim=(1, 10))
-    board.draw(1, 2, "train_loss")
-    board.show()
+    board = ProgressBoard(xlim=(0, 1), yscale="log", ylim=(1, 10))
+    board.draw(0.5, 2, "train_loss")
+    with matplotlib.rc_context({"svg.fonttype": "none"}):
+        board.show()
 
-    assert "2" in labels
+    (svg,) = publications
+    labels = ElementTree.fromstring(svg).iter("{http://www.w3.org/2000/svg}text")
+    assert any(label.text == "2" for label in labels)
 
 
 @pytest.mark.parametrize(

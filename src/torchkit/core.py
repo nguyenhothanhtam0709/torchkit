@@ -226,6 +226,7 @@ class Trainer(HyperParameters):
         self.board = tk.ProgressBoard(xlabel='epoch', ylabel='loss')
 
     def prepare_batch(self, batch):
+        """Move each PyTorch tensor to the first device selected by the Trainer."""
         if self.gpus:
             batch = [tensor.to(self.gpus[0]) for tensor in batch]
         return batch
