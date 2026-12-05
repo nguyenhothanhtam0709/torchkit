@@ -227,7 +227,7 @@ class Trainer(HyperParameters):
 
     def prepare_batch(self, batch):
         if self.gpus:
-            batch = [tk.to(a, self.gpus[0]) for a in batch]
+            batch = [tensor.to(self.gpus[0]) for tensor in batch]
         return batch
 
     def prepare_model(self, model):
@@ -406,7 +406,9 @@ def gpu(i=0):
 
 
 def num_gpus():
-    """Get the number of available GPUs.
+    """Return the PyTorch GPU count for the available backend.
+
+    Prefer CUDA over Apple MPS and return zero if neither is available.
 
     Defined in :numref:`sec_use_gpu`"""
     if torch.cuda.is_available():
@@ -541,6 +543,3 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
         axes.plot(x, y, fmt) if len(x) else axes.plot(y, fmt)
     set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
              legend_loc)
-
-
-to = lambda x, *args, **kwargs: x.to(*args, **kwargs)

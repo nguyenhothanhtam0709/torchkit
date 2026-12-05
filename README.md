@@ -40,6 +40,9 @@ python -m pip install -e /path/to/torchkit
 
 ## Train on CPU, Apple MPS, or CUDA
 
+Use `tk.num_gpus()` to count devices on the available backend. It prefers
+CUDA over Apple MPS and returns zero when neither is available.
+
 Use `tk.Trainer(max_epochs=5)` with a CPU model and CPU batches. By default,
 `num_gpus=0` and the Trainer leaves the model and batches on their devices.
 
