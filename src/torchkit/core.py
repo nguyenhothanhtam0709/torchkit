@@ -493,6 +493,72 @@ def set_log_ticks(axis):
     axis.set_minor_formatter(ticker.NullFormatter())
 
 
+# Adapted from D2L d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def plot_intervals(x, series, xlabel, ylabel, *, kind='errorbar',
+                   reference=None, xscale='linear', axes=None, marks=None):
+    """Plot estimates and precomputed bounds on Matplotlib axes.
+
+    Each label in `series` maps to (mean, lo, hi).
+    `marks` maps a legend entry to (fmt, {label: (xs, ys)}).
+    Use `kind='errorbar'` for offset error bars or `kind='band'` for
+    shaded bounds. Numeric x values support linear, log, and log2 scales.
+    Return the supplied axes or the current Matplotlib axes.
+    """
+    if kind not in ('errorbar', 'band') or xscale not in ('linear', 'log', 'log2'):
+        raise ValueError(f'unknown kind {kind!r} or xscale {xscale!r}')
+    x = np.asarray(x)
+    categorical = not np.issubdtype(x.dtype, np.number)
+    positions = np.arange(len(x), dtype=float) if categorical else x.astype(float)
+    log_x = xscale != 'linear' and not categorical
+    # Compute side-by-side spacing in the units of the displayed axis.
+    axis_positions = np.log(positions) if log_x else positions
+    gaps = np.diff(np.unique(axis_positions))
+    width = 0.6 * (gaps.min() if len(gaps) else 1.0) / len(series)
+    if axes is None:
+        set_figsize()
+        axes = plt.gca()
+    for i, (label, (mean, lo, hi)) in enumerate(series.items()):
+        mean, lo, hi = (np.asarray(v, dtype=float) for v in (mean, lo, hi))
+        if not mean.shape == lo.shape == hi.shape == positions.shape:
+            raise ValueError(f'{label}: mean, lo and hi need {len(positions)} '
+                             'values each')
+        err = np.stack([mean - lo, hi - mean])
+        if np.any(err < -1e-9):  # NaN represents a missing point.
+            raise ValueError(f'{label}: an interval misses its estimate')
+        color = f'C{i % 10}'
+        if kind == 'band':
+            axes.plot(positions, mean, '-', color=color, label=label)
+            axes.fill_between(positions, lo, hi, color=color, alpha=0.2, linewidth=0)
+        else:
+            offset = (i - (len(series) - 1) / 2) * width
+            at = axis_positions + offset
+            if log_x:
+                at = np.exp(at)
+            axes.errorbar(at, mean, yerr=np.clip(err, 0, None), fmt='o',
+                          color=color, markersize=4, capsize=3, label=label)
+    for name, (fmt, points) in (marks or {}).items():
+        for i, label in enumerate(series):
+            if label in points:
+                axes.plot(*points[label], fmt, color=f'C{i % 10}')
+        axes.plot([], [], fmt, color='black', label=name)  # Legend only
+    if reference is not None:
+        axes.axhline(reference, linestyle='--', color='black', linewidth=0.8)
+    if log_x:
+        axes.set_xscale('log', base=2 if xscale == 'log2' else 10)
+    if categorical or log_x:
+        labels = [str(value) if categorical else f'{value:g}' for value in x]
+        axes.set_xticks(positions, labels)
+        axes.xaxis.set_minor_locator(ticker.NullLocator())
+    if categorical and len(x) > 3:
+        axes.set_xticklabels(axes.get_xticklabels(), rotation=30, ha='right')
+    axes.set_xlabel(xlabel)
+    axes.set_ylabel(ylabel)
+    if len(series) > 1 or marks:
+        axes.legend()
+    axes.grid(axis='y' if categorical else 'both')
+    return axes
+
+
 def set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
              legend_loc=None):
     """Configure Matplotlib axes. Pass a Matplotlib legend location or
