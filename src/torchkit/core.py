@@ -118,11 +118,16 @@ class Classifier(Module):
         return F.cross_entropy(
             Y_hat, Y, reduction='mean' if averaged else 'none')
 
-    def layer_summary(self, X_shape, *, device=None):
+    def layer_summary(self, X_shape):
         """Print layer output shapes for a random PyTorch input.
 
-        The input uses `device`, or the default PyTorch device when omitted.
+        Use the device of the first parameter or buffer in this module.
+        If the module has neither, use the default PyTorch device.
         """
+        tensor = next(self.parameters(), None)
+        if tensor is None:
+            tensor = next(self.buffers(), None)
+        device = tensor.device if tensor is not None else None
         X = torch.randn(*X_shape, device=device)
         for layer in self.net:
             X = layer(X)
