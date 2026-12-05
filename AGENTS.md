@@ -6,6 +6,9 @@ based on selected core implementations from [D2L](https://github.com/smolix/d2l-
 ## Principles
 
 - Support PyTorch exclusively.
+- Use dependency APIs directly at internal call sites, such as `torch.randn(...)`
+  and `x.reshape(...)`. Do not re-export dependency APIs from TorchKit. Name
+  the underlying library in each wrapper's docstring.
 - Prefer simplicity over abstraction.
 - Avoid overengineering and unnecessary dependencies.
 - Keep implementations small, readable, and reusable.

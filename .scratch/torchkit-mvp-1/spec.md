@@ -2,6 +2,8 @@
 
 Status: resolved
 
+See the [API cleanup follow-up](map.md#api-cleanup-follow-up) for the decisions that supersede parts of this extraction spec.
+
 ## Problem Statement
 
 I want to reuse the D2L training utilities I rely on in my PyTorch projects, including future projects within `learn-ml`. I need a small installable package that keeps the upstream API and behavior and gives me a specific D2L revision to consult when I encounter a limitation.

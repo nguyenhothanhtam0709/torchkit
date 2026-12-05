@@ -1,0 +1,18 @@
+# 02: Use PyTorch directly in Classifier
+
+Type: implementation
+Blocked by: None (can start immediately)
+Status: ready-for-agent
+
+## What to build
+
+Authors of a `Classifier` get the same accuracy, loss, and layer output shapes while the methods use PyTorch directly.
+
+## Acceptance criteria
+
+- [ ] `accuracy`, `loss`, and `layer_summary` call PyTorch directly and keep their current signatures. Remove the aliases `randn`, `float32`, `reshape`, `argmax`, `astype`, and `reduce_mean`. Docstrings of wrappers touched by the change name PyTorch.
+- [ ] `accuracy` casts predicted indices to the target dtype before comparing them and returns `torch.float32` in both averaging modes. The class axis remains the last logits dimension. `loss` keeps the existing cross-entropy reductions, and `layer_summary` keeps reporting layer output shapes.
+- [ ] A case with three-dimensional logits and integer targets containing both correct and incorrect predictions verifies flattened accuracy and loss with `averaged=False` and their means with the default mode. The test checks the accuracy dtype, and implementation review verifies the prediction cast.
+- [ ] The existing classifier fit test continues to pass on the available devices.
+
+[Parent spec](../spec.md)
