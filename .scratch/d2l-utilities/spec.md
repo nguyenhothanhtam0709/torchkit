@@ -1,6 +1,8 @@
 # D2L utilities for TorchKit
 
-Status: ready-for-agent
+Status: resolved
+
+The [decision log](map.md#decisions-so-far) records all nine ticket resolutions and final verification.
 
 ## Problem Statement
 
