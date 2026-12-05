@@ -38,3 +38,7 @@ Scope and release checks approved.
 ## Fog
 
 CUDA hardware was unavailable for the smoke test in this environment.
+
+## API cleanup follow-up
+
+The [TorchKit API cleanup spec](../torchkit-api-cleanup/spec.md) supersedes the MVP decisions to export `plt`, retain the `d2l` self-reference and seven tensor aliases, and keep `num_gpus` internal. The follow-up removes the `plt` export and tensor aliases, uses `tk` for the implementation module self-reference, and exports TorchKit's `num_gpus` helper. D2L attribution and `D2L_NB_CAPTURE` remain part of the project.

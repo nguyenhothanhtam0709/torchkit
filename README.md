@@ -11,7 +11,8 @@ calling `trainer.fit(model, data)`. The Trainer still records metrics in
 
 When `D2L_NB_CAPTURE=1` is set for the D2L notebook build, the board publishes
 only the final figure. For standalone plots, use `tk.plot` with your data and
-optional Matplotlib axes, or use `tk.plt` to access Matplotlib's pyplot directly.
+optional Matplotlib axes. To use pyplot directly, import it with
+`from matplotlib import pyplot as plt`.
 
 ## Install from another project
 
@@ -38,6 +39,9 @@ python -m pip install -e /path/to/torchkit
 ```
 
 ## Train on CPU, Apple MPS, or CUDA
+
+Use `tk.num_gpus()` to count devices on the available backend. It prefers
+CUDA over Apple MPS and returns zero when neither is available.
 
 Use `tk.Trainer(max_epochs=5)` with a CPU model and CPU batches. By default,
 `num_gpus=0` and the Trainer leaves the model and batches on their devices.

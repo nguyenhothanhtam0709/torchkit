@@ -1,3 +1,5 @@
+from xml.etree import ElementTree
+
 import matplotlib
 import pytest
 from IPython.core.formatters import DisplayFormatter
@@ -5,8 +7,9 @@ from IPython.core.interactiveshell import InteractiveShell
 from matplotlib import pyplot
 from matplotlib.figure import Figure
 
+import torchkit as tk
 from test_training_integration import LinearRegression, SyntheticRegression
-from torchkit import ProgressBoard, Trainer, plot, plt
+from torchkit import ProgressBoard, Trainer, plot
 
 
 @pytest.fixture
@@ -17,6 +20,11 @@ def notebook_shell(monkeypatch):
     yield shell
     if not had_shell:
         InteractiveShell.clear_instance()
+
+
+def test_package_does_not_export_pyplot():
+    assert not hasattr(tk, "plt")
+    assert "plt" not in tk.__all__
 
 
 @pytest.mark.usefixtures("notebook_shell")
@@ -34,9 +42,8 @@ def test_plot_draws_data_with_labels_and_log_scale():
             figsize=(4, 3),
             axes=axes,
         )
-        assert list(plt.rcParams["figure.figsize"]) == [4, 3]
+        assert list(pyplot.rcParams["figure.figsize"]) == [4, 3]
 
-    assert plt is pyplot
     (line,) = axes.get_lines()
     assert list(line.get_xdata()) == [1, 2, 3]
     assert list(line.get_ydata()) == [10, 20, 50]
@@ -44,6 +51,38 @@ def test_plot_draws_data_with_labels_and_log_scale():
     assert axes.get_ylabel() == "Loss"
     assert axes.get_yscale() == "log"
     assert axes.get_legend().get_texts()[0].get_text() == "Validation"
+
+
+@pytest.mark.usefixtures("notebook_shell")
+def test_plot_uses_current_matplotlib_axes():
+    with matplotlib.rc_context():
+        figure, axes = pyplot.subplots()
+        try:
+            plot([1, 2, 3], [10, 20, 50])
+
+            (line,) = axes.get_lines()
+            assert list(line.get_xdata()) == [1, 2, 3]
+            assert list(line.get_ydata()) == [10, 20, 50]
+        finally:
+            pyplot.close(figure)
+
+
+def test_progress_board_show_formats_major_log_ticks(monkeypatch, notebook_shell):
+    publications = []
+
+    def publish(*, data, **kwargs):
+        publications.append(data["image/svg+xml"])
+
+    monkeypatch.setattr(notebook_shell.display_pub, "publish", publish)
+
+    board = ProgressBoard(xlim=(0, 1), yscale="log", ylim=(1, 10))
+    board.draw(0.5, 2, "train_loss")
+    with matplotlib.rc_context({"svg.fonttype": "none"}):
+        board.show()
+
+    (svg,) = publications
+    labels = ElementTree.fromstring(svg).iter("{http://www.w3.org/2000/svg}text")
+    assert any(label.text == "2" for label in labels)
 
 
 @pytest.mark.parametrize(
