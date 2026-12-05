@@ -58,6 +58,11 @@ expects a validation loader. With gradient clipping enabled, every parameter
 with `requires_grad=True` must receive a gradient on each training step.
 A missing gradient raises `TypeError`.
 
+When `Module.configure_optimizers()` returns an optimizer and a learning-rate
+scheduler, the Trainer calls `scheduler.step()` immediately after
+`optimizer.step()` on each training minibatch. Configure the schedule's step
+intervals in minibatches.
+
 ## Load batches from arrays
 
 Pass features and targets to `tk.ArrayData`. Both loaders use the supplied
@@ -117,5 +122,7 @@ PyTorch's default allowlist.
 TorchKit extracts selected PyTorch utilities from [Dive into Deep Learning -
 Quarto rebuild](https://github.com/smolix/d2l-neu), at revision
 [`33a4ee1cf0441e10e7750ffbfda07981943ba5e0`](https://github.com/smolix/d2l-neu/blob/33a4ee1cf0441e10e7750ffbfda07981943ba5e0/d2l/torch.py).
+Additional utilities are adapted from revision
+[`64265ece85966d3ace14b889cbb42cc9c0ab0cca`](https://github.com/smolix/d2l-neu/blob/64265ece85966d3ace14b889cbb42cc9c0ab0cca/d2l/torch.py).
 The extracted code is covered by the upstream [MIT-0 sample-code license](LICENSE),
 which includes the upstream copyright notices.
