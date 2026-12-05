@@ -42,6 +42,20 @@ def test_fit_synthetic_regression(device):
         assert losses[-1] < losses[0]
 
 
+def assert_train_batches_match(train_batches, expected_features, expected_targets):
+    train_features = torch.cat([X for X, _ in train_batches])
+    train_targets = torch.cat([y for _, y in train_batches])
+    actual_order = train_features[:, 0].argsort()
+    expected_order = expected_features[:, 0].argsort()
+    torch.testing.assert_close(
+        train_features[actual_order], expected_features[expected_order]
+    )
+    torch.testing.assert_close(
+        train_targets[actual_order], expected_targets[expected_order]
+    )
+    return train_features
+
+
 def test_synthetic_regression_data_loaders():
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(42)
@@ -55,18 +69,8 @@ def test_synthetic_regression_data_loaders():
     assert [len(features) for features, _ in train_batches] == [4, 4, 4]
     assert [len(features) for features, _ in val_batches] == [4, 2]
 
-    train_features = torch.cat([X for X, _ in train_batches])
-    train_targets = torch.cat([y for _, y in train_batches])
-    expected_features, expected_targets = data.X[:12], data.y[:12]
-    actual_order = train_features[:, 0].argsort()
-    expected_order = expected_features[:, 0].argsort()
-    torch.testing.assert_close(
-        train_features[actual_order], expected_features[expected_order]
-    )
-    torch.testing.assert_close(
-        train_targets[actual_order], expected_targets[expected_order]
-    )
-    assert not torch.equal(train_features, expected_features)
+    train_features = assert_train_batches_match(train_batches, data.X[:12], data.y[:12])
+    assert not torch.equal(train_features, data.X[:12])
 
     val_features = torch.cat([X for X, _ in val_batches])
     val_targets = torch.cat([y for _, y in val_batches])
@@ -89,12 +93,7 @@ def test_array_data_loaders_use_the_same_arrays():
 
     assert len(trainer.history["train_loss"]) == 1
     assert len(trainer.history["val_loss"]) == 1
-    train_features = torch.cat([X for X, _ in train_batches])
-    train_targets = torch.cat([y for _, y in train_batches])
-    actual_order = train_features[:, 0].argsort()
-    expected_order = features[:, 0].argsort()
-    torch.testing.assert_close(train_features[actual_order], features[expected_order])
-    torch.testing.assert_close(train_targets[actual_order], targets[expected_order])
+    assert_train_batches_match(train_batches, features, targets)
 
     val_features = torch.cat([X for X, _ in val_batches])
     val_targets = torch.cat([y for _, y in val_batches])

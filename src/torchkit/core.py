@@ -561,6 +561,7 @@ def plot_intervals(x, series, xlabel, ylabel, *, kind='errorbar',
     if axes is None:
         set_figsize()
         axes = plt.gca()
+    colors = {}
     for i, (label, (mean, lo, hi)) in enumerate(series.items()):
         mean, lo, hi = (np.asarray(v, dtype=float) for v in (mean, lo, hi))
         if not mean.shape == lo.shape == hi.shape == positions.shape:
@@ -570,20 +571,21 @@ def plot_intervals(x, series, xlabel, ylabel, *, kind='errorbar',
         if np.any(err < -1e-9):  # NaN represents a missing point.
             raise ValueError(f'{label}: an interval misses its estimate')
         color = f'C{i % 10}'
+        colors[label] = color
         if kind == 'band':
             axes.plot(positions, mean, '-', color=color, label=label)
             axes.fill_between(positions, lo, hi, color=color, alpha=0.2, linewidth=0)
         else:
             offset = (i - (len(series) - 1) / 2) * width
-            at = axis_positions + offset
+            errorbar_x = axis_positions + offset
             if log_x:
-                at = np.exp(at)
-            axes.errorbar(at, mean, yerr=np.clip(err, 0, None), fmt='o',
+                errorbar_x = np.exp(errorbar_x)
+            axes.errorbar(errorbar_x, mean, yerr=np.clip(err, 0, None), fmt='o',
                           color=color, markersize=4, capsize=3, label=label)
     for name, (fmt, points) in (marks or {}).items():
-        for i, label in enumerate(series):
+        for label, color in colors.items():
             if label in points:
-                axes.plot(*points[label], fmt, color=f'C{i % 10}')
+                axes.plot(*points[label], fmt, color=color)
         axes.plot([], [], fmt, color='black', label=name)  # Legend only
     if reference is not None:
         axes.axhline(reference, linestyle='--', color='black', linewidth=0.8)
