@@ -157,6 +157,20 @@ class DataModule(HyperParameters):
                                            shuffle=train)
 
 
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+class SyntheticRegressionData(DataModule):
+    """Synthetic PyTorch regression data with separate training and validation splits."""
+    def __init__(self, w, b, noise=0.01, num_train=1000, num_val=1000,
+                 batch_size=32):
+        super().__init__()
+        self.save_hyperparameters()
+        self.X, self.y = synthetic_data(w, b, noise, num_train + num_val)
+
+    def get_dataloader(self, train):
+        indices = slice(0, self.num_train) if train else slice(self.num_train, None)
+        return self.get_tensorloader((self.X, self.y), train, indices)
+
+
 class Trainer(HyperParameters):
     """Fit a Module to a DataModule, keeping a per-epoch history.
 
