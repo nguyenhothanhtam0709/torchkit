@@ -444,6 +444,18 @@ def num_gpus():
     return 0
 
 
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def try_gpu(i=0):
+    """Return a PyTorch device for the nonnegative integer index i.
+
+    Prefer CUDA over Apple MPS. Return CPU if the preferred backend has no
+    device at index i or neither backend is available.
+    """
+    if num_gpus() >= i + 1:
+        return gpu(i)
+    return torch.device('cpu')
+
+
 class Benchmark:
     """Warm up a callable and measure average seconds per call.
 
