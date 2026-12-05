@@ -5,6 +5,7 @@ import inspect
 import os
 import sys
 from dataclasses import asdict
+from itertools import chain
 from time import perf_counter
 
 import numpy as np
@@ -16,6 +17,7 @@ from matplotlib.figure import Figure
 from matplotlib_inline import backend_inline
 from torch import nn
 from torch.nn import functional as F
+from torchinfo import summary as _torchinfo_summary
 
 tk = sys.modules[__name__]
 
@@ -92,6 +94,53 @@ class Module(nn.Module, HyperParameters):
         if init is not None:
             self.apply(init)
 
+    def summary(self, input_data=None, *, input_size=None):
+        """Print a PyTorch model summary with torchinfo.
+
+        Without input, show layers and parameter counts. To include output
+        shapes, pass sample input or an input_size including the batch dimension.
+        On single-device models, torchinfo moves or generates the sample on
+        the model's device. For models spread across devices, pass sample
+        input with each tensor already on the device expected by forward.
+        Sample input can be a tensor, positional arguments as a list or tuple,
+        or keyword arguments as a dict.
+        Initialize lazy layers before requesting output shapes.
+        """
+        if input_data is not None and input_size is not None:
+            raise ValueError('Pass either input_data or input_size.')
+
+        has_input = input_data is not None or input_size is not None
+        tensors = list(chain(self.parameters(), self.buffers()))
+        has_lazy_state = any(nn.parameter.is_lazy(tensor) for tensor in tensors)
+        if has_input and has_lazy_state:
+            raise ValueError(
+                'Initialize lazy layers with apply_init() or a forward pass '
+                'before requesting output shapes in summary().')
+
+        device = None
+        if has_input:
+            devices = {tensor.device for tensor in tensors}
+            if len(devices) == 1:
+                device = next(iter(devices))
+            elif input_size is not None:
+                if devices:
+                    raise ValueError('Pass input_data for a model on multiple devices.')
+                device = torch.get_default_device()
+
+        training_modes = ([(module, module.training) for module in self.modules()]
+                          if has_input else [])
+        try:
+            _torchinfo_summary(self, input_data=input_data, input_size=input_size,
+                               device=device, mode='eval', cache_forward_pass=False,
+                               verbose=1)
+        finally:
+            # torchinfo restores the root mode recursively.
+            for module, training in training_modes:
+                module.training = training
+
+        if has_lazy_state:
+            print('Parameter counts may be incomplete until lazy layers are initialized.')
+
 
 class Classifier(Module):
     """The base class of classification models.
@@ -117,22 +166,6 @@ class Classifier(Module):
         Y = Y.reshape(-1)
         return F.cross_entropy(
             Y_hat, Y, reduction='mean' if averaged else 'none')
-
-    def layer_summary(self, X_shape):
-        """Print layer output shapes for a random PyTorch input.
-
-        Use the device of the first parameter or buffer in this module.
-        If the module has neither, use the default PyTorch device.
-        """
-        tensor = next(self.parameters(), None)
-        if tensor is None:
-            tensor = next(self.buffers(), None)
-        device = tensor.device if tensor is not None else None
-        X = torch.randn(*X_shape, device=device)
-        for layer in self.net:
-            X = layer(X)
-            name = getattr(layer, '__name__', type(layer).__name__)
-            print(f'{name:<22} {tuple(X.shape)}')
 
 
 def as_metrics(out):
