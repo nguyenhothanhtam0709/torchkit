@@ -38,6 +38,17 @@ class HyperParameters:
             setattr(self, k, v)
 
 
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def synthetic_data(w, b, noise, n):
+    """Generate PyTorch regression examples with targets Xw + b + noise.
+
+    Draw standard-normal features and noise on the weights' device.
+    """
+    X = torch.randn(n, len(w), device=w.device)
+    eps = torch.randn(n, 1, device=w.device) * noise
+    return X, torch.matmul(X, w.reshape(-1, 1)) + b + eps
+
+
 def add_to_class(Class):
     """Register functions as methods in created class.
 
@@ -610,3 +621,43 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
         axes.plot(x, y, fmt) if len(x) else axes.plot(y, fmt)
     set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
              legend_loc)
+
+
+# Adapted from D2L (d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca).
+def plot_curves(curves, xlabel, ylabel, smooth=1, reference=None,
+                ylim=None, x=None, xscale='linear', yscale='linear',
+                band='range'):
+    """Plot run medians and min–max bands on the current Matplotlib axes.
+
+    Each label in curves maps to one run or a rectangular array of runs.
+    Use band='iqr' for the interquartile range. If smooth is greater than 1,
+    average each run over full windows ending at each plotted step. The x
+    positions default to zero-based step indices. A reference value adds a
+    dashed horizontal line. Set ylim to control the y-axis limits and pass
+    Matplotlib scale names with xscale and yscale.
+    """
+    set_figsize((6, 4))
+    for name, values in curves.items():
+        values = np.atleast_2d(values)
+        xs = np.arange(values.shape[1]) if x is None else np.asarray(x)
+        if smooth > 1:
+            kernel = np.ones(smooth) / smooth
+            values = np.stack([np.convolve(run, kernel, 'valid')
+                               for run in values])
+            xs = xs[smooth - 1:]
+        line, = plt.plot(xs, np.median(values, axis=0), label=name)
+        if values.shape[0] > 1:
+            if band == 'range':
+                lo, hi = values.min(axis=0), values.max(axis=0)
+            else:
+                lo, hi = np.percentile(values, [25, 75], axis=0)
+            plt.fill_between(xs, lo, hi, alpha=0.2, color=line.get_color())
+    if reference is not None:
+        plt.axhline(reference, linestyle='--', color='gray')
+    if ylim is not None:
+        plt.ylim(ylim)
+    plt.xscale(xscale)
+    plt.yscale(yscale)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    plt.legend()

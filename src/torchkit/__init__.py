@@ -15,10 +15,12 @@ from .core import (
     num_gpus,
     plot_intervals,
     plot,
+    plot_curves,
     save_checkpoint,
     set_axes,
     set_figsize,
     set_log_ticks,
+    synthetic_data,
     use_svg_display,
 )
 
@@ -29,6 +31,7 @@ __all__ = [
     "Classifier",
     "DataModule",
     "ArrayData",
+    "synthetic_data",
     "Trainer",
     "is_gpu_available",
     "num_gpus",
@@ -36,6 +39,7 @@ __all__ = [
     "ProgressBoard",
     "plot_intervals",
     "plot",
+    "plot_curves",
     "use_svg_display",
     "set_log_ticks",
     "set_figsize",
