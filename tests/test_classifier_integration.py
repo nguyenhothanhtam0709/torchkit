@@ -27,6 +27,29 @@ class SyntheticClassification(tk.DataModule):
         return self.get_tensorloader(self.tensors, train, indices)
 
 
+def test_classifier_scores_logits_over_the_last_axis():
+    classifier = tk.Classifier()
+    weights = torch.tensor(
+        [[[3, 1, 1], [1, 3, 1]], [[1, 1, 4], [2, 1, 5]]], dtype=torch.float64
+    )
+    logits = weights.log()
+    targets = torch.tensor([[0, 0], [2, 0]])
+
+    expected_accuracy = torch.tensor([1.0, 0.0, 1.0, 0.0], dtype=torch.float32)
+    expected_loss = torch.tensor(
+        [math.log(5 / 3), math.log(5), math.log(6 / 4), math.log(4)], dtype=logits.dtype
+    )
+
+    torch.testing.assert_close(
+        classifier.accuracy(logits, targets, averaged=False), expected_accuracy
+    )
+    torch.testing.assert_close(classifier.accuracy(logits, targets), expected_accuracy.mean())
+    torch.testing.assert_close(
+        classifier.loss(logits, targets, averaged=False), expected_loss
+    )
+    torch.testing.assert_close(classifier.loss(logits, targets), expected_loss.mean())
+
+
 def test_fit_synthetic_classifier(device):
     epochs = 5
     torch.manual_seed(42)

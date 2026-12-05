@@ -92,22 +92,24 @@ class Classifier(Module):
                 'acc': self.accuracy(Y_hat, batch[-1])}
 
     def accuracy(self, Y_hat, Y, averaged=True):
-        """Compute the fraction of correct predictions.
+        """Use PyTorch to return per-target accuracy scores or their mean.
 
         Defined in :numref:`sec_softmax_scratch`"""
-        Y_hat = d2l.reshape(Y_hat, (-1, Y_hat.shape[-1]))
-        preds = d2l.astype(d2l.argmax(Y_hat, axis=1), Y.dtype)
-        compare = d2l.astype(preds == d2l.reshape(Y, (-1,)), d2l.float32)
-        return d2l.reduce_mean(compare) if averaged else compare
+        Y_hat = Y_hat.reshape(-1, Y_hat.shape[-1])
+        preds = Y_hat.argmax(dim=1).to(Y.dtype)
+        compare = (preds == Y.reshape(-1)).to(torch.float32)
+        return compare.mean() if averaged else compare
 
     def loss(self, Y_hat, Y, averaged=True):
-        Y_hat = d2l.reshape(Y_hat, (-1, Y_hat.shape[-1]))
-        Y = d2l.reshape(Y, (-1,))
+        """Compute PyTorch cross-entropy over the last logits dimension."""
+        Y_hat = Y_hat.reshape(-1, Y_hat.shape[-1])
+        Y = Y.reshape(-1)
         return F.cross_entropy(
             Y_hat, Y, reduction='mean' if averaged else 'none')
 
     def layer_summary(self, X_shape):
-        X = d2l.randn(*X_shape)
+        """Print layer output shapes for a random PyTorch input."""
+        X = torch.randn(*X_shape)
         for layer in self.net:
             X = layer(X)
             name = getattr(layer, '__name__', type(layer).__name__)
@@ -539,10 +541,4 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
              legend_loc)
 
 
-randn = torch.randn
-float32 = torch.float32
-reshape = lambda x, *args, **kwargs: x.reshape(*args, **kwargs)
 to = lambda x, *args, **kwargs: x.to(*args, **kwargs)
-argmax = lambda x, *args, **kwargs: x.argmax(*args, **kwargs)
-astype = lambda x, *args, **kwargs: x.type(*args, **kwargs)
-reduce_mean = lambda x, *args, **kwargs: x.mean(*args, **kwargs)
