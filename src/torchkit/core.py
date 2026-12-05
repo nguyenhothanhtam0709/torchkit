@@ -38,6 +38,17 @@ class HyperParameters:
             setattr(self, k, v)
 
 
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def synthetic_data(w, b, noise, n):
+    """Generate PyTorch regression examples with targets Xw + b + noise.
+
+    Draw standard-normal features and noise on the weights' device.
+    """
+    X = torch.randn(n, len(w), device=w.device)
+    eps = torch.randn(n, 1, device=w.device) * noise
+    return X, torch.matmul(X, w.reshape(-1, 1)) + b + eps
+
+
 def add_to_class(Class):
     """Register functions as methods in created class.
 

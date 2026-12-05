@@ -18,6 +18,7 @@ from .core import (
     set_axes,
     set_figsize,
     set_log_ticks,
+    synthetic_data,
     use_svg_display,
 )
 
@@ -28,6 +29,7 @@ __all__ = [
     "Classifier",
     "DataModule",
     "ArrayData",
+    "synthetic_data",
     "Trainer",
     "is_gpu_available",
     "num_gpus",
