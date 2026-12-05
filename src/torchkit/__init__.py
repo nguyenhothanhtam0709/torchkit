@@ -20,6 +20,7 @@ from .core import (
     set_axes,
     set_figsize,
     set_log_ticks,
+    show_images,
     synthetic_data,
     use_svg_display,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "plot_intervals",
     "plot",
     "plot_curves",
+    "show_images",
     "use_svg_display",
     "set_log_ticks",
     "set_figsize",

@@ -589,6 +589,29 @@ def set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
     axes.grid()
 
 
+# Adapted from D2L (d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca).
+def show_images(imgs, num_rows, num_cols, titles=None, scale=1.5,
+                cmap=None, vmin=None, vmax=None):
+    """Display PyTorch tensors or other Matplotlib imshow inputs in a grid.
+
+    Images fill the grid row by row. Pass titles for individual images and
+    cmap, vmin, and vmax for scalar images. Return a flat array of Matplotlib
+    axes, including for a single image.
+    """
+    figsize = (num_cols * scale, num_rows * scale)
+    _, axes = plt.subplots(num_rows, num_cols, figsize=figsize, squeeze=False)
+    axes = axes.flatten()
+    for i, (ax, img) in enumerate(zip(axes, imgs)):
+        if isinstance(img, torch.Tensor):
+            img = img.detach().cpu().numpy()
+        ax.imshow(img, cmap=cmap, vmin=vmin, vmax=vmax)
+        ax.xaxis.set_visible(False)
+        ax.yaxis.set_visible(False)
+        if titles:
+            ax.set_title(titles[i])
+    return axes
+
+
 def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
          ylim=None, xscale='linear', yscale='linear',
          fmts=('-', 'm--', 'g-.', 'r:'), figsize=(3.5, 2.5), axes=None,
