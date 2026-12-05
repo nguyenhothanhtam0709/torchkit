@@ -5,8 +5,9 @@ from IPython.core.interactiveshell import InteractiveShell
 from matplotlib import pyplot
 from matplotlib.figure import Figure
 
+import torchkit as tk
 from test_training_integration import LinearRegression, SyntheticRegression
-from torchkit import ProgressBoard, Trainer, plot, plt
+from torchkit import ProgressBoard, Trainer, plot
 
 
 @pytest.fixture
@@ -17,6 +18,11 @@ def notebook_shell(monkeypatch):
     yield shell
     if not had_shell:
         InteractiveShell.clear_instance()
+
+
+def test_package_does_not_export_pyplot():
+    assert not hasattr(tk, "plt")
+    assert "plt" not in tk.__all__
 
 
 @pytest.mark.usefixtures("notebook_shell")
@@ -34,9 +40,8 @@ def test_plot_draws_data_with_labels_and_log_scale():
             figsize=(4, 3),
             axes=axes,
         )
-        assert list(plt.rcParams["figure.figsize"]) == [4, 3]
+        assert list(pyplot.rcParams["figure.figsize"]) == [4, 3]
 
-    assert plt is pyplot
     (line,) = axes.get_lines()
     assert list(line.get_xdata()) == [1, 2, 3]
     assert list(line.get_ydata()) == [10, 20, 50]
@@ -44,6 +49,42 @@ def test_plot_draws_data_with_labels_and_log_scale():
     assert axes.get_ylabel() == "Loss"
     assert axes.get_yscale() == "log"
     assert axes.get_legend().get_texts()[0].get_text() == "Validation"
+
+
+@pytest.mark.usefixtures("notebook_shell")
+def test_plot_uses_current_matplotlib_axes():
+    with matplotlib.rc_context():
+        figure, axes = pyplot.subplots()
+        try:
+            plot([1, 2, 3], [10, 20, 50])
+
+            (line,) = axes.get_lines()
+            assert list(line.get_xdata()) == [1, 2, 3]
+            assert list(line.get_ydata()) == [10, 20, 50]
+        finally:
+            pyplot.close(figure)
+
+
+def test_progress_board_show_formats_major_log_ticks(monkeypatch, notebook_shell):
+    labels = []
+    original_format = notebook_shell.display_formatter.format
+
+    def format_display(obj, *args, **kwargs):
+        result = original_format(obj, *args, **kwargs)
+        if isinstance(obj, Figure):
+            assert "<svg" in result[0]["image/svg+xml"]
+            (axes,) = obj.axes
+            labels.extend(label.get_text() for label in axes.get_yticklabels())
+        return result
+
+    monkeypatch.setattr(notebook_shell.display_formatter, "format", format_display)
+    monkeypatch.setattr(notebook_shell.display_pub, "publish", lambda **kwargs: None)
+
+    board = ProgressBoard(yscale="log", ylim=(1, 10))
+    board.draw(1, 2, "train_loss")
+    board.show()
+
+    assert "2" in labels
 
 
 @pytest.mark.parametrize(

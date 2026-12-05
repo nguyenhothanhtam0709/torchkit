@@ -17,7 +17,7 @@ from matplotlib_inline import backend_inline
 from torch import nn
 from torch.nn import functional as F
 
-d2l = sys.modules[__name__]
+tk = sys.modules[__name__]
 
 
 class HyperParameters:
@@ -95,19 +95,19 @@ class Classifier(Module):
         """Compute the fraction of correct predictions.
 
         Defined in :numref:`sec_softmax_scratch`"""
-        Y_hat = d2l.reshape(Y_hat, (-1, Y_hat.shape[-1]))
-        preds = d2l.astype(d2l.argmax(Y_hat, axis=1), Y.dtype)
-        compare = d2l.astype(preds == d2l.reshape(Y, (-1,)), d2l.float32)
-        return d2l.reduce_mean(compare) if averaged else compare
+        Y_hat = tk.reshape(Y_hat, (-1, Y_hat.shape[-1]))
+        preds = tk.astype(tk.argmax(Y_hat, axis=1), Y.dtype)
+        compare = tk.astype(preds == tk.reshape(Y, (-1,)), tk.float32)
+        return tk.reduce_mean(compare) if averaged else compare
 
     def loss(self, Y_hat, Y, averaged=True):
-        Y_hat = d2l.reshape(Y_hat, (-1, Y_hat.shape[-1]))
-        Y = d2l.reshape(Y, (-1,))
+        Y_hat = tk.reshape(Y_hat, (-1, Y_hat.shape[-1]))
+        Y = tk.reshape(Y, (-1,))
         return F.cross_entropy(
             Y_hat, Y, reduction='mean' if averaged else 'none')
 
     def layer_summary(self, X_shape):
-        X = d2l.randn(*X_shape)
+        X = tk.randn(*X_shape)
         for layer in self.net:
             X = layer(X)
             name = getattr(layer, '__name__', type(layer).__name__)
@@ -184,9 +184,9 @@ class Trainer(HyperParameters):
 
     def fit_epoch(self):
         self.model.train()
-        metrics = d2l.Averager()
+        metrics = tk.Averager()
         for batch in map(self.prepare_batch, self.train_dataloader):
-            out = d2l.as_metrics(self.model.training_step(batch))
+            out = tk.as_metrics(self.model.training_step(batch))
             self.optim.zero_grad()
             out['loss'].backward()
             if self.gradient_clip_val > 0:  # To be discussed later
@@ -200,10 +200,10 @@ class Trainer(HyperParameters):
 
     def validate(self):
         self.model.eval()
-        metrics = d2l.Averager()
+        metrics = tk.Averager()
         with torch.no_grad():
             for batch in map(self.prepare_batch, self.val_dataloader):
-                metrics.add(d2l.as_metrics(self.model.validation_step(batch)),
+                metrics.add(tk.as_metrics(self.model.validation_step(batch)),
                             len(batch[-1]))
         return metrics.mean()
 
@@ -220,12 +220,12 @@ class Trainer(HyperParameters):
 
     def __init__(self, max_epochs, num_gpus=0, gradient_clip_val=0):
         self.save_hyperparameters()
-        self.gpus = [d2l.gpu(i) for i in range(min(num_gpus, d2l.num_gpus()))]
-        self.board = d2l.ProgressBoard(xlabel='epoch', ylabel='loss')
+        self.gpus = [tk.gpu(i) for i in range(min(num_gpus, tk.num_gpus()))]
+        self.board = tk.ProgressBoard(xlabel='epoch', ylabel='loss')
 
     def prepare_batch(self, batch):
         if self.gpus:
-            batch = [d2l.to(a, self.gpus[0]) for a in batch]
+            batch = [tk.to(a, self.gpus[0]) for a in batch]
         return batch
 
     def prepare_model(self, model):
@@ -294,13 +294,15 @@ class ProgressBoard(HyperParameters):
         ys.append(y)
 
     def show(self, final=True):
-        """Redraw all curves; the book build renders only the final call.
+        """Redraw the Matplotlib figure via IPython display.
+
+        The book build renders only the final call.
 
         Defined in :numref:`sec_utils`"""
         if not self.display or (
                 not final and os.environ.get('D2L_NB_CAPTURE') == '1'):
             return
-        d2l.use_svg_display()
+        tk.use_svg_display()
         fig = Figure(figsize=self.figsize)
         self._plot(fig.add_subplot())
         if self.handle is None:
@@ -327,7 +329,7 @@ class ProgressBoard(HyperParameters):
         ax.set_xscale(self.xscale), ax.set_yscale(self.yscale)
         if self.xlim: ax.set_xlim(self.xlim)
         if self.ylim: ax.set_ylim(self.ylim)
-        if self.yscale == 'log': d2l.set_log_ticks(ax.yaxis)
+        if self.yscale == 'log': tk.set_log_ticks(ax.yaxis)
         if acc_ax is not None: acc_ax.set_ylabel('accuracy')
         lines = list(ax.get_lines()) + list(acc_ax.get_lines() if acc_ax else [])
         labels = [line.get_label() for line in lines]
@@ -451,22 +453,22 @@ class Benchmark:
 
 
 def use_svg_display():
-    """Use the svg format to display a plot in Jupyter.
+    """Use Matplotlib Inline to display figures as SVG in Jupyter.
 
     Defined in :numref:`sec_utils`"""
     backend_inline.set_matplotlib_formats('svg')
 
 
 def set_figsize(figsize=(3.5, 2.5)):
-    """Set the figure size for matplotlib.
+    """Set the default Matplotlib figure size.
 
     Defined in :numref:`sec_utils`"""
     use_svg_display()
-    d2l.plt.rcParams['figure.figsize'] = figsize
+    plt.rcParams['figure.figsize'] = figsize
 
 
 def set_log_ticks(axis):
-    """Label all major ticks of a log axis in one format.
+    """Label all major ticks of a Matplotlib log axis in one format.
 
     Defined in :numref:`sec_utils`"""
     lo, hi = axis.get_view_interval()
@@ -488,8 +490,8 @@ def set_log_ticks(axis):
 
 def set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
              legend_loc=None):
-    """Set the axes for matplotlib. legend_loc is a matplotlib legend
-    location, or 'outside' for beside the axes, clear of the curves.
+    """Configure Matplotlib axes. Pass a Matplotlib legend location or
+    'outside' to place the legend beside the axes, clear of the curves.
 
     Defined in :numref:`sec_utils`"""
     axes.set_xlabel(xlabel), axes.set_ylabel(ylabel)
@@ -509,7 +511,7 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
          ylim=None, xscale='linear', yscale='linear',
          fmts=('-', 'm--', 'g-.', 'r:'), figsize=(3.5, 2.5), axes=None,
          legend_loc=None):
-    """Plot data points.
+    """Plot data on Matplotlib axes, using the current axes by default.
 
     Defined in :numref:`sec_utils`"""
     legend = [] if legend is None else legend
@@ -528,7 +530,7 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
         
     set_figsize(figsize)
     if axes is None:
-        axes = d2l.plt.gca()
+        axes = plt.gca()
     axes.cla()
     # Extend the formats with new colors so that no curve is dropped
     fmts = list(fmts) + [f'C{i % 10}' + ('-', '--', '-.', ':')[i % 4]

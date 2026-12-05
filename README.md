@@ -11,7 +11,8 @@ calling `trainer.fit(model, data)`. The Trainer still records metrics in
 
 When `D2L_NB_CAPTURE=1` is set for the D2L notebook build, the board publishes
 only the final figure. For standalone plots, use `tk.plot` with your data and
-optional Matplotlib axes, or use `tk.plt` to access Matplotlib's pyplot directly.
+optional Matplotlib axes. To use pyplot directly, import it with
+`from matplotlib import pyplot as plt`.
 
 ## Install from another project
 

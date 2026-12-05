@@ -2,7 +2,7 @@
 
 Type: implementation
 Blocked by: None (can start immediately)
-Status: ready-for-agent
+Status: claimed
 
 ## What to build
 
