@@ -2,13 +2,14 @@ from xml.etree import ElementTree
 
 import matplotlib
 import pytest
+import torch
 from IPython.core.formatters import DisplayFormatter
 from IPython.core.interactiveshell import InteractiveShell
 from matplotlib import pyplot
 from matplotlib.figure import Figure
 
 import torchkit as tk
-from test_training_integration import LinearRegression, SyntheticRegression
+from test_training_integration import LinearRegression
 from torchkit import ProgressBoard, Trainer, plot
 
 
@@ -127,7 +128,13 @@ def test_fit_publishes_progress_board_in_notebook(
     trainer = Trainer(max_epochs=2)
     assert isinstance(trainer.board, ProgressBoard)
     trainer.board.display = display
-    trainer.fit(LinearRegression(), SyntheticRegression())
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(42)
+        data = tk.SyntheticRegressionData(
+            torch.tensor([2.0, -3.0]), 0.5, noise=0,
+            num_train=96, num_val=32, batch_size=16,
+        )
+        trainer.fit(LinearRegression(), data)
 
     assert len({display_id for display_id, _ in publications}) == int(display)
     assert set(trainer.history) == {"train_loss", "val_loss"}

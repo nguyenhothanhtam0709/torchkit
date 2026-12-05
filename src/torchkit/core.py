@@ -38,6 +38,17 @@ class HyperParameters:
             setattr(self, k, v)
 
 
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def synthetic_data(w, b, noise, n):
+    """Generate PyTorch regression examples with targets Xw + b + noise.
+
+    Draw standard-normal features and noise on the weights' device.
+    """
+    X = torch.randn(n, len(w), device=w.device)
+    eps = torch.randn(n, 1, device=w.device) * noise
+    return X, torch.matmul(X, w.reshape(-1, 1)) + b + eps
+
+
 def add_to_class(Class):
     """Register functions as methods in created class.
 
@@ -107,9 +118,12 @@ class Classifier(Module):
         return F.cross_entropy(
             Y_hat, Y, reduction='mean' if averaged else 'none')
 
-    def layer_summary(self, X_shape):
-        """Print layer output shapes for a random PyTorch input."""
-        X = torch.randn(*X_shape)
+    def layer_summary(self, X_shape, *, device=None):
+        """Print layer output shapes for a random PyTorch input.
+
+        The input uses `device`, or the default PyTorch device when omitted.
+        """
+        X = torch.randn(*X_shape, device=device)
         for layer in self.net:
             X = layer(X)
             name = getattr(layer, '__name__', type(layer).__name__)
@@ -144,6 +158,20 @@ class DataModule(HyperParameters):
         dataset = torch.utils.data.TensorDataset(*tensors)
         return torch.utils.data.DataLoader(dataset, self.batch_size,
                                            shuffle=train)
+
+
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+class SyntheticRegressionData(DataModule):
+    """Synthetic PyTorch regression data with separate training and validation splits."""
+    def __init__(self, w, b, noise=0.01, num_train=1000, num_val=1000,
+                 batch_size=32):
+        super().__init__()
+        self.save_hyperparameters()
+        self.X, self.y = synthetic_data(w, b, noise, num_train + num_val)
+
+    def get_dataloader(self, train):
+        indices = slice(0, self.num_train) if train else slice(self.num_train, None)
+        return self.get_tensorloader((self.X, self.y), train, indices)
 
 
 class Trainer(HyperParameters):
@@ -356,7 +384,7 @@ class ArrayData(DataModule):
             (torch.tensor(self.X), torch.tensor(self.y)), train)
 
 def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
-    """Atomically write a resumable training checkpoint.
+    """Atomically save PyTorch training state and available CPU, CUDA, and MPS RNG states.
 
     Defined in :numref:`sec_read_write`"""
     ckpt = {'model': model.state_dict(),
@@ -369,12 +397,14 @@ def save_checkpoint(path, model, optimizer, step, cfg=None, rng=None):
         ckpt['rng'] = rng.get_state()
     if torch.cuda.is_available():
         ckpt['cuda_rng'] = torch.cuda.get_rng_state_all()
+    if torch.mps.is_available():
+        ckpt['mps_rng'] = torch.mps.get_rng_state()
     tmp = path + '.tmp'
     torch.save(ckpt, tmp)
     os.replace(tmp, path)
 
 def load_checkpoint(path, model, optimizer=None, rng=None):
-    """Restore the state written by save_checkpoint; return the raw dict.
+    """Restore PyTorch training and RNG state from save_checkpoint and return the saved dict.
 
     Defined in :numref:`sec_read_write`"""
     ckpt = torch.load(path, weights_only=True)
@@ -386,6 +416,8 @@ def load_checkpoint(path, model, optimizer=None, rng=None):
     torch.set_rng_state(ckpt['cpu_rng'])
     if torch.cuda.is_available() and 'cuda_rng' in ckpt:
         torch.cuda.set_rng_state_all(ckpt['cuda_rng'])
+    if torch.mps.is_available() and 'mps_rng' in ckpt:
+        torch.mps.set_rng_state(ckpt['mps_rng'])
     return ckpt
 
 
@@ -417,6 +449,18 @@ def num_gpus():
     elif torch.mps.is_available():
         return torch.mps.device_count()
     return 0
+
+
+# Adapted from D2L's d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def try_gpu(i=0):
+    """Return a PyTorch device for the nonnegative integer index i.
+
+    Prefer CUDA over Apple MPS. Return CPU if the preferred backend has no
+    device at index i or neither backend is available.
+    """
+    if num_gpus() >= i + 1:
+        return gpu(i)
+    return torch.device('cpu')
 
 
 class Benchmark:
@@ -493,6 +537,74 @@ def set_log_ticks(axis):
     axis.set_minor_formatter(ticker.NullFormatter())
 
 
+# Adapted from D2L d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca.
+def plot_intervals(x, series, xlabel, ylabel, *, kind='errorbar',
+                   reference=None, xscale='linear', axes=None, marks=None):
+    """Plot estimates and precomputed bounds on Matplotlib axes.
+
+    Each label in `series` maps to (mean, lo, hi).
+    `marks` maps a legend entry to (fmt, {label: (xs, ys)}).
+    Use `kind='errorbar'` for offset error bars or `kind='band'` for
+    shaded bounds. Numeric x values support linear, log, and log2 scales.
+    Return the supplied axes or the current Matplotlib axes.
+    """
+    if kind not in ('errorbar', 'band') or xscale not in ('linear', 'log', 'log2'):
+        raise ValueError(f'unknown kind {kind!r} or xscale {xscale!r}')
+    x = np.asarray(x)
+    categorical = not np.issubdtype(x.dtype, np.number)
+    positions = np.arange(len(x), dtype=float) if categorical else x.astype(float)
+    log_x = xscale != 'linear' and not categorical
+    # Compute side-by-side spacing in the units of the displayed axis.
+    axis_positions = np.log(positions) if log_x else positions
+    gaps = np.diff(np.unique(axis_positions))
+    width = 0.6 * (gaps.min() if len(gaps) else 1.0) / len(series)
+    if axes is None:
+        set_figsize()
+        axes = plt.gca()
+    colors = {}
+    for i, (label, (mean, lo, hi)) in enumerate(series.items()):
+        mean, lo, hi = (np.asarray(v, dtype=float) for v in (mean, lo, hi))
+        if not mean.shape == lo.shape == hi.shape == positions.shape:
+            raise ValueError(f'{label}: mean, lo and hi need {len(positions)} '
+                             'values each')
+        err = np.stack([mean - lo, hi - mean])
+        if np.any(err < -1e-9):  # NaN represents a missing point.
+            raise ValueError(f'{label}: an interval misses its estimate')
+        color = f'C{i % 10}'
+        colors[label] = color
+        if kind == 'band':
+            axes.plot(positions, mean, '-', color=color, label=label)
+            axes.fill_between(positions, lo, hi, color=color, alpha=0.2, linewidth=0)
+        else:
+            offset = (i - (len(series) - 1) / 2) * width
+            errorbar_x = axis_positions + offset
+            if log_x:
+                errorbar_x = np.exp(errorbar_x)
+            axes.errorbar(errorbar_x, mean, yerr=np.clip(err, 0, None), fmt='o',
+                          color=color, markersize=4, capsize=3, label=label)
+    for name, (fmt, points) in (marks or {}).items():
+        for label, color in colors.items():
+            if label in points:
+                axes.plot(*points[label], fmt, color=color)
+        axes.plot([], [], fmt, color='black', label=name)  # Legend only
+    if reference is not None:
+        axes.axhline(reference, linestyle='--', color='black', linewidth=0.8)
+    if log_x:
+        axes.set_xscale('log', base=2 if xscale == 'log2' else 10)
+    if categorical or log_x:
+        labels = [str(value) if categorical else f'{value:g}' for value in x]
+        axes.set_xticks(positions, labels)
+        axes.xaxis.set_minor_locator(ticker.NullLocator())
+    if categorical and len(x) > 3:
+        axes.set_xticklabels(axes.get_xticklabels(), rotation=30, ha='right')
+    axes.set_xlabel(xlabel)
+    axes.set_ylabel(ylabel)
+    if len(series) > 1 or marks:
+        axes.legend()
+    axes.grid(axis='y' if categorical else 'both')
+    return axes
+
+
 def set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
              legend_loc=None):
     """Configure Matplotlib axes. Pass a Matplotlib legend location or
@@ -510,6 +622,29 @@ def set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
     elif legend:
         axes.legend(legend, loc=legend_loc)  # None: matplotlib's best spot
     axes.grid()
+
+
+# Adapted from D2L (d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca).
+def show_images(imgs, num_rows, num_cols, titles=None, scale=1.5,
+                cmap=None, vmin=None, vmax=None):
+    """Display PyTorch tensors or other Matplotlib imshow inputs in a grid.
+
+    Images fill the grid row by row. Pass titles for individual images and
+    cmap, vmin, and vmax for scalar images. Return a flat array of Matplotlib
+    axes, including for a single image.
+    """
+    figsize = (num_cols * scale, num_rows * scale)
+    _, axes = plt.subplots(num_rows, num_cols, figsize=figsize, squeeze=False)
+    axes = axes.flatten()
+    for i, (ax, img) in enumerate(zip(axes, imgs)):
+        if isinstance(img, torch.Tensor):
+            img = img.detach().cpu().numpy()
+        ax.imshow(img, cmap=cmap, vmin=vmin, vmax=vmax)
+        ax.xaxis.set_visible(False)
+        ax.yaxis.set_visible(False)
+        if titles:
+            ax.set_title(titles[i])
+    return axes
 
 
 def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
@@ -544,3 +679,43 @@ def plot(X, Y=None, xlabel=None, ylabel=None, legend=None, xlim=None,
         axes.plot(x, y, fmt) if len(x) else axes.plot(y, fmt)
     set_axes(axes, xlabel, ylabel, xlim, ylim, xscale, yscale, legend,
              legend_loc)
+
+
+# Adapted from D2L (d2l/torch.py at 64265ece85966d3ace14b889cbb42cc9c0ab0cca).
+def plot_curves(curves, xlabel, ylabel, smooth=1, reference=None,
+                ylim=None, x=None, xscale='linear', yscale='linear',
+                band='range'):
+    """Plot run medians and min–max bands on the current Matplotlib axes.
+
+    Each label in curves maps to one run or a rectangular array of runs.
+    Use band='iqr' for the interquartile range. If smooth is greater than 1,
+    average each run over full windows ending at each plotted step. The x
+    positions default to zero-based step indices. A reference value adds a
+    dashed horizontal line. Set ylim to control the y-axis limits and pass
+    Matplotlib scale names with xscale and yscale.
+    """
+    set_figsize((6, 4))
+    for name, values in curves.items():
+        values = np.atleast_2d(values)
+        xs = np.arange(values.shape[1]) if x is None else np.asarray(x)
+        if smooth > 1:
+            kernel = np.ones(smooth) / smooth
+            values = np.stack([np.convolve(run, kernel, 'valid')
+                               for run in values])
+            xs = xs[smooth - 1:]
+        line, = plt.plot(xs, np.median(values, axis=0), label=name)
+        if values.shape[0] > 1:
+            if band == 'range':
+                lo, hi = values.min(axis=0), values.max(axis=0)
+            else:
+                lo, hi = np.percentile(values, [25, 75], axis=0)
+            plt.fill_between(xs, lo, hi, alpha=0.2, color=line.get_color())
+    if reference is not None:
+        plt.axhline(reference, linestyle='--', color='gray')
+    if ylim is not None:
+        plt.ylim(ylim)
+    plt.xscale(xscale)
+    plt.yscale(yscale)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    plt.legend()

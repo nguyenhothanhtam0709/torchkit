@@ -21,27 +21,18 @@ def loss(self, prediction, target):
     return mse_loss(prediction, target)
 
 
-class SyntheticRegression(tk.DataModule):
-    def __init__(self, batch_size=16, device="cpu"):
-        super().__init__()
-        self.save_hyperparameters()
-        generator = torch.Generator().manual_seed(42)
-        features = torch.randn(128, 2, generator=generator)
-        targets = features @ torch.tensor([[2.0], [-3.0]]) + 0.5
-        self.tensors = features.to(device), targets.to(device)
-
-    def get_dataloader(self, train):
-        indices = slice(96) if train else slice(96, None)
-        return self.get_tensorloader(self.tensors, train, indices)
-
-
 def test_fit_synthetic_regression(device):
-    torch.manual_seed(42)
-    model = LinearRegression().to(device)
-    trainer = tk.Trainer(max_epochs=5, num_gpus=0)
-    trainer.board.display = False
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(42)
+        model = LinearRegression()
+        data = tk.SyntheticRegressionData(
+            torch.tensor([2.0, -3.0]), 0.5, noise=0,
+            num_train=96, num_val=32, batch_size=16,
+        )
+        trainer = tk.Trainer(max_epochs=5, num_gpus=int(device == "mps"))
+        trainer.board.display = False
 
-    trainer.fit(model, SyntheticRegression(device=device))
+        trainer.fit(model, data)
 
     assert model.net.weight.device.type == device
     for split in ("train", "val"):
@@ -51,20 +42,63 @@ def test_fit_synthetic_regression(device):
         assert losses[-1] < losses[0]
 
 
-def test_fit_array_data():
-    X, y = SyntheticRegression().tensors
-    data = tk.ArrayData(X.numpy(), y.numpy(), batch_size=16)
-    trainer = tk.Trainer(max_epochs=1)
-    trainer.board.display = False
+def assert_train_batches_match(train_batches, expected_features, expected_targets):
+    train_features = torch.cat([X for X, _ in train_batches])
+    train_targets = torch.cat([y for _, y in train_batches])
+    actual_order = train_features[:, 0].argsort()
+    expected_order = expected_features[:, 0].argsort()
+    torch.testing.assert_close(
+        train_features[actual_order], expected_features[expected_order]
+    )
+    torch.testing.assert_close(
+        train_targets[actual_order], expected_targets[expected_order]
+    )
+    return train_features
 
-    trainer.fit(LinearRegression(), data)
+
+def test_synthetic_regression_data_loaders():
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(42)
+        data = tk.SyntheticRegressionData(
+            torch.tensor([2.0, -3.0]), 0.5, num_train=12, num_val=6, batch_size=4,
+        )
+        train_batches = list(data.train_dataloader())
+        val_batches = list(data.val_dataloader())
+
+    assert "SyntheticRegressionData" in tk.__all__
+    assert [len(features) for features, _ in train_batches] == [4, 4, 4]
+    assert [len(features) for features, _ in val_batches] == [4, 2]
+
+    train_features = assert_train_batches_match(train_batches, data.X[:12], data.y[:12])
+    assert not torch.equal(train_features, data.X[:12])
+
+    val_features = torch.cat([X for X, _ in val_batches])
+    val_targets = torch.cat([y for _, y in val_batches])
+    torch.testing.assert_close(val_features, data.X[12:])
+    torch.testing.assert_close(val_targets, data.y[12:])
+
+
+def test_array_data_loaders_use_the_same_arrays():
+    features = torch.tensor([[2.0, 0.0], [0.0, 1.0], [3.0, 2.0], [1.0, 3.0]])
+    targets = torch.tensor([[8.0], [4.0], [7.0], [5.0]])
+    data = tk.ArrayData(features.numpy(), targets.numpy(), batch_size=2)
+
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(42)
+        trainer = tk.Trainer(max_epochs=1)
+        trainer.board.display = False
+        trainer.fit(LinearRegression(), data)
+        train_batches = list(data.train_dataloader())
+        val_batches = list(data.val_dataloader())
 
     assert len(trainer.history["train_loss"]) == 1
     assert len(trainer.history["val_loss"]) == 1
-    train_targets = torch.cat([targets for _, targets in data.train_dataloader()])
-    val_targets = torch.cat([targets for _, targets in data.val_dataloader()])
-    assert torch.equal(train_targets.flatten().sort().values, y.flatten().sort().values)
-    assert torch.equal(val_targets, y)
+    assert_train_batches_match(train_batches, features, targets)
+
+    val_features = torch.cat([X for X, _ in val_batches])
+    val_targets = torch.cat([y for _, y in val_batches])
+    torch.testing.assert_close(val_features, features)
+    torch.testing.assert_close(val_targets, targets)
 
 
 @pytest.mark.parametrize(
