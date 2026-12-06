@@ -50,38 +50,6 @@ def test_classifier_scores_logits_over_the_last_axis():
     torch.testing.assert_close(classifier.loss(logits, targets), expected_loss.mean())
 
 
-def test_layer_summary_prints_layer_shapes_with_default_cpu_input(capsys):
-    classifier = tk.Classifier()
-    with torch.random.fork_rng(devices=[]):
-        classifier.net = nn.Sequential(nn.Flatten(), nn.Linear(6, 4))
-        classifier.layer_summary((2, 2, 3))
-
-    assert capsys.readouterr().out == (
-        "Flatten                (2, 6)\n"
-        "Linear                 (2, 4)\n"
-    )
-
-
-def test_layer_summary_uses_explicit_input_device(device, capsys):
-    classifier = tk.Classifier()
-    with torch.random.fork_rng(
-        devices=[0] if device == "mps" else [], device_type=device
-    ):
-        classifier.net = nn.Sequential(nn.Linear(3, 4), nn.ReLU()).to(device)
-        input_devices = []
-        first_layer = classifier.net[0]
-        with first_layer.register_forward_pre_hook(
-            lambda layer, inputs: input_devices.append(inputs[0].device)
-        ):
-            classifier.layer_summary((2, 3), device=torch.device(device))
-
-    assert input_devices == [first_layer.weight.device]
-    assert capsys.readouterr().out == (
-        "Linear                 (2, 4)\n"
-        "ReLU                   (2, 4)\n"
-    )
-
-
 def test_fit_synthetic_classifier(device):
     epochs = 5
     torch.manual_seed(42)

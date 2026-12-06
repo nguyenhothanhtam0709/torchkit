@@ -38,6 +38,24 @@ For local development from a TorchKit checkout, install it in editable mode.
 python -m pip install -e /path/to/torchkit
 ```
 
+## Inspect a model
+
+Call `model.summary()` to print the layers and parameter counts of any TorchKit
+`Module`. To include output shapes, pass a sample input or its shape, including
+the batch dimension. For a model on one device, the summary uses that device
+for the sample input. For a model on multiple devices, pass sample tensors
+on the devices expected by the model.
+
+```python
+model.summary()
+model.summary(sample_input)
+model.summary(input_size=(batch_size, 1, 28, 28))
+```
+
+Use `model.summary(input_size=X_shape)` in place of `classifier.layer_summary(X_shape)`.
+For lazy layers, run a forward pass or call `model.apply_init((sample_input,))`
+before requesting output shapes.
+
 ## Train on CPU, Apple MPS, or CUDA
 
 Use `tk.num_gpus()` to count devices on the available backend. It prefers
