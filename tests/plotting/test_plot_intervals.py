@@ -1,11 +1,15 @@
 import numpy as np
 import pytest
+
+pytest.importorskip("matplotlib")
+pytest.importorskip("IPython")
+pytest.importorskip("matplotlib_inline")
+
 from matplotlib import pyplot
 from matplotlib.figure import Figure
 
 import torchkit
-from test_plotting import notebook_shell
-from torchkit import plot_intervals
+from torchkit.plotting import plot_intervals
 
 
 def test_plot_intervals_draws_asymmetric_error_bars_on_supplied_axes():
@@ -19,7 +23,7 @@ def test_plot_intervals_draws_asymmetric_error_bars_on_supplied_axes():
         axes=axes,
     )
 
-    assert "plot_intervals" in torchkit.__all__
+    assert "plot_intervals" in torchkit.plotting.__all__
     assert result is axes
     (intervals,) = axes.containers
     estimates, _, (bounds,) = intervals.lines

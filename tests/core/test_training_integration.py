@@ -3,34 +3,20 @@ import warnings
 
 import pytest
 import torch
-from torch import nn
-from torch.nn.functional import mse_loss
 
 import torchkit as tk
 
 
-class LinearRegression(tk.Module):
-    def __init__(self, lr=0.1):
-        super().__init__()
-        self.save_hyperparameters()
-        self.net = nn.Linear(2, 1)
-
-
-@tk.add_to_class(LinearRegression)
-def loss(self, prediction, target):
-    return mse_loss(prediction, target)
-
-
-def test_fit_synthetic_regression(device):
+def test_fit_synthetic_regression(device, linear_regression):
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(42)
-        model = LinearRegression()
+        model = linear_regression()
         data = tk.SyntheticRegressionData(
             torch.tensor([2.0, -3.0]), 0.5, noise=0,
             num_train=96, num_val=32, batch_size=16,
         )
         trainer = tk.Trainer(max_epochs=5, num_gpus=int(device == "mps"))
-        trainer.board.display = False
+        assert trainer.board.display is False
 
         trainer.fit(model, data)
 
@@ -78,7 +64,7 @@ def test_synthetic_regression_data_loaders():
     torch.testing.assert_close(val_targets, data.y[12:])
 
 
-def test_array_data_loaders_use_the_same_arrays():
+def test_array_data_loaders_use_the_same_arrays(linear_regression):
     features = torch.tensor([[2.0, 0.0], [0.0, 1.0], [3.0, 2.0], [1.0, 3.0]])
     targets = torch.tensor([[8.0], [4.0], [7.0], [5.0]])
     data = tk.ArrayData(features.numpy(), targets.numpy(), batch_size=2)
@@ -87,7 +73,7 @@ def test_array_data_loaders_use_the_same_arrays():
         torch.random.default_generator.manual_seed(42)
         trainer = tk.Trainer(max_epochs=1)
         trainer.board.display = False
-        trainer.fit(LinearRegression(), data)
+        trainer.fit(linear_regression(), data)
         train_batches = list(data.train_dataloader())
         val_batches = list(data.val_dataloader())
 
