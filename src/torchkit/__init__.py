@@ -26,6 +26,7 @@ from .core import (
     try_gpu,
     use_svg_display,
 )
+from .functional import causal_mask, masked_softmax
 
 __all__ = [
     "HyperParameters",
@@ -52,4 +53,6 @@ __all__ = [
     "set_axes",
     "save_checkpoint",
     "load_checkpoint",
+    "masked_softmax",
+    "causal_mask",
 ]
