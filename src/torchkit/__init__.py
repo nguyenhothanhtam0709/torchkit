@@ -14,19 +14,11 @@ from .core import (
     is_gpu_available,
     load_checkpoint,
     num_gpus,
-    plot_intervals,
-    plot,
-    plot_curves,
     save_checkpoint,
-    set_axes,
-    set_figsize,
-    set_log_ticks,
-    show_images,
     synthetic_data,
     try_gpu,
-    use_svg_display,
 )
-from .functional import causal_mask, masked_softmax
+from . import functional, plotting
 
 __all__ = [
     "HyperParameters",
@@ -43,16 +35,8 @@ __all__ = [
     "try_gpu",
     "Benchmark",
     "ProgressBoard",
-    "plot_intervals",
-    "plot",
-    "plot_curves",
-    "show_images",
-    "use_svg_display",
-    "set_log_ticks",
-    "set_figsize",
-    "set_axes",
     "save_checkpoint",
     "load_checkpoint",
-    "masked_softmax",
-    "causal_mask",
+    "functional",
+    "plotting",
 ]

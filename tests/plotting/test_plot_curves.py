@@ -1,21 +1,26 @@
+import pytest
+
+pytest.importorskip("matplotlib")
+pytest.importorskip("IPython")
+pytest.importorskip("matplotlib_inline")
+
 import matplotlib
 from matplotlib import pyplot
 
 import torchkit as tk
-from test_plotting import notebook_shell
 
 
 def test_plot_curves_draws_median_and_range_on_current_axes(notebook_shell):
     with matplotlib.rc_context():
         figure, axes = pyplot.subplots()
         try:
-            result = tk.plot_curves(
+            result = tk.plotting.plot_curves(
                 {"Validation": [[9, 4, 3], [5, 8, 2], [7, 6, 1]]},
                 "Epoch",
                 "Loss",
             )
 
-            assert "plot_curves" in tk.__all__
+            assert "plot_curves" in tk.plotting.__all__
             assert result is None
             (line,) = axes.get_lines()
             assert line.get_label() == "Validation"
@@ -36,7 +41,7 @@ def test_plot_curves_smooths_each_run_before_drawing_interquartile_band(notebook
     with matplotlib.rc_context():
         figure, axes = pyplot.subplots()
         try:
-            tk.plot_curves(
+            tk.plotting.plot_curves(
                 {"Validation": [[2, 10, 2], [8, 2, 8], [10, 8, 4]]},
                 "Epoch",
                 "Loss",
@@ -62,7 +67,7 @@ def test_plot_curves_draws_single_run_and_reference_on_log_axes(notebook_shell):
     with matplotlib.rc_context():
         figure, axes = pyplot.subplots()
         try:
-            tk.plot_curves(
+            tk.plotting.plot_curves(
                 {"Training": [8, 4, 2]},
                 "Epoch",
                 "Loss",

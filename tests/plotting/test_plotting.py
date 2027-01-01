@@ -1,26 +1,19 @@
 from xml.etree import ElementTree
 
-import matplotlib
 import pytest
+
+pytest.importorskip("matplotlib")
+pytest.importorskip("IPython")
+pytest.importorskip("matplotlib_inline")
+
+import matplotlib
 import torch
-from IPython.core.formatters import DisplayFormatter
-from IPython.core.interactiveshell import InteractiveShell
 from matplotlib import pyplot
 from matplotlib.figure import Figure
 
 import torchkit as tk
-from test_training_integration import LinearRegression
-from torchkit import ProgressBoard, Trainer, plot
-
-
-@pytest.fixture
-def notebook_shell(monkeypatch):
-    had_shell = InteractiveShell.initialized()
-    shell = InteractiveShell.instance()
-    monkeypatch.setattr(shell, "display_formatter", DisplayFormatter(parent=shell))
-    yield shell
-    if not had_shell:
-        InteractiveShell.clear_instance()
+from torchkit import ProgressBoard, Trainer
+from torchkit.plotting import plot
 
 
 def test_package_does_not_export_pyplot():
@@ -76,7 +69,7 @@ def test_progress_board_show_formats_major_log_ticks(monkeypatch, notebook_shell
 
     monkeypatch.setattr(notebook_shell.display_pub, "publish", publish)
 
-    board = ProgressBoard(xlim=(0, 1), yscale="log", ylim=(1, 10))
+    board = ProgressBoard(xlim=(0, 1), yscale="log", ylim=(1, 10), display=True)
     board.draw(0.5, 2, "train_loss")
     with matplotlib.rc_context({"svg.fonttype": "none"}):
         board.show()
@@ -96,7 +89,7 @@ def test_progress_board_show_formats_major_log_ticks(monkeypatch, notebook_shell
     ids=["live", "capture", "headless"],
 )
 def test_fit_publishes_progress_board_in_notebook(
-    monkeypatch, notebook_shell, capture, display, expected_publications
+    monkeypatch, notebook_shell, capture, display, expected_publications, linear_regression
 ):
     if capture:
         monkeypatch.setenv("D2L_NB_CAPTURE", "1")
@@ -134,7 +127,7 @@ def test_fit_publishes_progress_board_in_notebook(
             torch.tensor([2.0, -3.0]), 0.5, noise=0,
             num_train=96, num_val=32, batch_size=16,
         )
-        trainer.fit(LinearRegression(), data)
+        trainer.fit(linear_regression(), data)
 
     assert len({display_id for display_id, _ in publications}) == int(display)
     assert set(trainer.history) == {"train_loss", "val_loss"}

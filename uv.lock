@@ -1107,12 +1107,16 @@ name = "torchkit"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "ipython" },
-    { name = "matplotlib" },
-    { name = "matplotlib-inline" },
     { name = "numpy" },
     { name = "torch" },
     { name = "torchinfo" },
+]
+
+[package.optional-dependencies]
+plotting = [
+    { name = "ipython" },
+    { name = "matplotlib" },
+    { name = "matplotlib-inline" },
 ]
 
 [package.dev-dependencies]
@@ -1122,16 +1126,17 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ipython" },
-    { name = "matplotlib" },
-    { name = "matplotlib-inline" },
-    { name = "numpy" },
+    { name = "ipython", marker = "extra == 'plotting'", specifier = ">=8.29.0" },
+    { name = "matplotlib", marker = "extra == 'plotting'", specifier = ">=3.9.2" },
+    { name = "matplotlib-inline", marker = "extra == 'plotting'", specifier = ">=0.2.1" },
+    { name = "numpy", specifier = ">=2.1.0" },
     { name = "torch", specifier = ">=2.6.0" },
     { name = "torchinfo", specifier = ">=1.8.0" },
 ]
+provides-extras = ["plotting"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest" }]
+dev = [{ name = "pytest", specifier = ">=8.3.0" }]
 
 [[package]]
 name = "traitlets"

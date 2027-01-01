@@ -10,10 +10,13 @@ readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT-0"
 license-files = ["LICENSE"]
-dependencies = ["torch>=2.6.0", "torchinfo>=1.8.0", "numpy", "matplotlib", "ipython", "matplotlib-inline"]
+dependencies = ["torch>=2.6.0", "torchinfo>=1.8.0", "numpy>=2.1.0"]
+
+[project.optional-dependencies]
+plotting = ["matplotlib>=3.9.2", "ipython>=8.29.0", "matplotlib-inline>=0.2.1"]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pytest>=8.3.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

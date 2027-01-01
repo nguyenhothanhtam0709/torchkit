@@ -2,17 +2,47 @@
 
 A minimal collection of reusable utilities for PyTorch development, tailored to my needs and based on selected core implementations from [D2L](https://github.com/smolix/d2l-neu).
 
+## Public API
+
+- `torchkit` provides training abstractions (`Module`, `Classifier`, `Trainer`,
+  `DataModule`, `ProgressBoard`) and core utilities for data, devices,
+  benchmarking, and checkpoints.
+- `torchkit.functional` provides stateless PyTorch tensor operations.
+- `torchkit.plotting` provides plotting and image display utilities using
+  optional dependencies.
+
+Future reusable neural network layers, such as attention, belong in
+`torchkit.nn`. These layers will inherit from PyTorch's `torch.nn.Module`.
+TorchKit's training-oriented `Module` and `Classifier` remain in the root
+namespace.
+
+```python
+import torchkit as tk
+
+trainer = tk.Trainer(max_epochs=5)
+mask = tk.functional.causal_mask(4)
+tk.plotting.plot([1, 2, 3], [3, 2, 1])
+```
+
 ## Follow training live
 
-In a notebook, the Trainer's ProgressBoard displays an SVG figure and updates it
-after each epoch. For headless runs, set `trainer.board.display = False` before
-calling `trainer.fit(model, data)`. The Trainer still records metrics in
-`trainer.history`.
+Training runs headlessly by default. The Trainer records metrics in
+`trainer.history` and curves in its ProgressBoard without importing plotting
+dependencies.
 
+Install the plotting extra to display figures in a notebook and opt in before
+training:
+
+```python
+trainer.board.display = True
+trainer.fit(model, data)
+```
+
+The ProgressBoard displays an SVG figure and updates it after each epoch.
 When `D2L_NB_CAPTURE=1` is set for the D2L notebook build, the board publishes
-only the final figure. For standalone plots, use `tk.plot` with your data and
-optional Matplotlib axes. To use pyplot directly, import it with
-`from matplotlib import pyplot as plt`.
+only the final figure. For standalone plots, use `tk.plotting.plot` with
+your data and optional Matplotlib axes. To use pyplot directly, import it
+with `from matplotlib import pyplot as plt`.
 
 ## Install from another project
 
@@ -23,6 +53,18 @@ project's `requirements.txt`, replacing `FULL_COMMIT_SHA` with its commit SHA.
 ```text
 torchkit @ git+https://github.com/nguyenhothanhtam0709/torchkit.git@FULL_COMMIT_SHA
 ```
+
+To opt into plotting and notebook display, use the extra in the Git
+requirement:
+
+```text
+torchkit[plotting] @ git+https://github.com/nguyenhothanhtam0709/torchkit.git@FULL_COMMIT_SHA
+```
+
+The extra installs Matplotlib, IPython, and Matplotlib Inline. Base
+installation supports training without these dependencies. Version constraints
+in `pyproject.toml` are lower bounds, and `uv.lock` records the development
+environment.
 
 Install the dependencies and verify the import from the consuming project's
 environment.
@@ -36,7 +78,16 @@ For local development from a TorchKit checkout, install it in editable mode.
 
 ```sh
 python -m pip install -e /path/to/torchkit
+# With optional plotting support:
+python -m pip install -e '/path/to/torchkit[plotting]'
 ```
+
+For development with uv, run `uv sync --extra plotting` followed by
+`uv run --extra plotting pytest` for the full test suite. Use
+`uv sync` and `uv run pytest` to run with base dependencies.
+Tests are grouped by source module under `tests/core/`, `tests/functional/`,
+and `tests/plotting/`. Plotting tests are skipped when the extra is absent.
+Add `tests/nn/` when introducing neural network layers.
 
 ## Inspect a model
 
