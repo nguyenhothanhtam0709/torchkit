@@ -2,6 +2,8 @@
 
 import torch
 
+__all__ = ["masked_softmax", "causal_mask"]
+
 
 def masked_softmax(
     scores: torch.Tensor,
